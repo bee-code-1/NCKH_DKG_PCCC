@@ -953,11 +953,13 @@
             attribution: '&copy; Google Maps'
         }).addTo(map);
 
+        const geoJsonRoadLayerGroup = L.layerGroup().addTo(map);
         const savedPointsGroup = L.layerGroup().addTo(map);
         const savedRegionsGroup = L.layerGroup().addTo(map);
         const savedRoadsGroup = L.layerGroup().addTo(map);
         const ppgisReportsGroup = L.layerGroup().addTo(map);
         const ppgisBufferGroup = L.layerGroup().addTo(map);
+        const routeOverlayGroup = L.layerGroup().addTo(map);
         const drawTempGroup = L.layerGroup().addTo(map);
         const heatmapLayerGroup = L.layerGroup().addTo(map);
 
@@ -967,11 +969,13 @@
         });
 
         const overlayLayers = {
+            "🗺️ Mạng lưới Giao thông Nền (GeoJSON)": geoJsonRoadLayerGroup,
             "📍 Lớp Các Điểm Thu Thập": savedPointsGroup,
             "🔷 Lớp Các Vùng Thu Thập": savedRegionsGroup,
             "🛣️ Lớp Phân Loại Tuyến Ngõ": savedRoadsGroup,
             "🤝 Lớp Phản Ánh PPGIS": ppgisReportsGroup,
             "🛡️ Vùng Đệm An Toàn (Buffer 30m)": ppgisBufferGroup,
+            "🧭 Tuyến đường kết nối PCCC": routeOverlayGroup,
             "🔥 Lớp Bản Đồ Nhiệt An Toàn PCCC": heatmapLayerGroup
         };
         L.control.layers(null, overlayLayers, { position: 'topright', collapsed: false }).addTo(map);
@@ -1009,27 +1013,44 @@
             return null;
         }
 
+        function metersBetween(p1, p2) {
+            const latMid = ((p1.lat + p2.lat) * 0.5) * Math.PI / 180;
+            const dy = (p2.lat - p1.lat) * 111139;
+            const dx = (p2.lng - p1.lng) * 111139 * Math.cos(latMid);
+            return Math.sqrt(dx * dx + dy * dy);
+        }
+
+        function projectPointToSegment(p, p1, p2) {
+            const latRef = p.lat * Math.PI / 180;
+            const cosLat = Math.cos(latRef);
+            const scale = 111139;
+
+            const ax = (p1.lng - p.lng) * scale * cosLat;
+            const ay = (p1.lat - p.lat) * scale;
+            const bx = (p2.lng - p.lng) * scale * cosLat;
+            const by = (p2.lat - p.lat) * scale;
+
+            const vx = bx - ax;
+            const vy = by - ay;
+            const lenSq = vx * vx + vy * vy;
+
+            let t = 0;
+            if (lenSq > 1e-9) {
+                t = -(ax * vx + ay * vy) / lenSq;
+                t = Math.max(0, Math.min(1, t));
+            }
+
+            const projX = ax + t * vx;
+            const projY = ay + t * vy;
+            const distance = Math.sqrt(projX * projX + projY * projY);
+            const projLat = p1.lat + t * (p2.lat - p1.lat);
+            const projLng = p1.lng + t * (p2.lng - p1.lng);
+
+            return { distance, projLat, projLng, t };
+        }
+
         function pointToSegmentDistance(p, p1, p2) {
-            const x = p.lng, y = p.lat;
-            const x1 = p1.lng, y1 = p1.lat;
-            const x2 = p2.lng, y2 = p2.lat;
-            
-            const A = x - x1, B = y - y1, C = x2 - x1, D = y2 - y1;
-            const dot = A * C + B * D;
-            const len_sq = C * C + D * D;
-            let param = -1;
-            if (len_sq !== 0) param = dot / len_sq;
-
-            let xx, yy;
-            if (param < 0) { xx = x1; yy = y1; }
-            else if (param > 1) { xx = x2; yy = y2; }
-            else { xx = x1 + param * C; yy = y1 + param * D; }
-
-            const dx = x - xx;
-            const dy = y - yy;
-            const latDiffMeters = dy * 111139;
-            const lngDiffMeters = dx * 111139 * Math.cos((y * Math.PI) / 180);
-            return Math.sqrt(latDiffMeters * latDiffMeters + lngDiffMeters * lngDiffMeters);
+            return projectPointToSegment(p, p1, p2).distance;
         }
 
         function getMinDistanceToRoad(targetLat, targetLng, roadPath) {
@@ -1043,6 +1064,1261 @@
                 if (dist < minDistance) minDistance = dist;
             }
             return minDistance;
+        }
+
+        // 4B. MẠNG LƯỚI GIAO THÔNG THỐNG NHẤT (GEOJSON + TUYẾN NGÕ DB) & ĐỊNH TUYẾN DIJKSTRA
+        window.geoJsonFeatures = [];
+        window.roadNetworkCache = null;
+        const geoJsonCanvasRenderer = L.canvas({ padding: 0.3 });
+
+        class MinHeap {
+            constructor() { this.data = []; }
+            push(item) {
+                const d = this.data;
+                d.push(item);
+                let i = d.length - 1;
+                while (i > 0) {
+                    const p = (i - 1) >> 1;
+                    if (d[p].dist <= d[i].dist) break;
+                    const tmp = d[p]; d[p] = d[i]; d[i] = tmp;
+                    i = p;
+                }
+            }
+            pop() {
+                const d = this.data;
+                const top = d[0];
+                const last = d.pop();
+                if (d.length > 0) {
+                    d[0] = last;
+                    let i = 0;
+                    const n = d.length;
+                    while (true) {
+                        const l = (i << 1) + 1;
+                        const r = l + 1;
+                        let smallest = i;
+                        if (l < n && d[l].dist < d[smallest].dist) smallest = l;
+                        if (r < n && d[r].dist < d[smallest].dist) smallest = r;
+                        if (smallest === i) break;
+                        const tmp = d[i]; d[i] = d[smallest]; d[smallest] = tmp;
+                        i = smallest;
+                    }
+                }
+                return top;
+            }
+            get size() { return this.data.length; }
+        }
+
+        function getGeoJsonRoadWidth(props) {
+            if (props && props.maxwidth) {
+                const mw = parseFloat(props.maxwidth);
+                if (!isNaN(mw) && mw >= 1.0 && mw <= 30.0) return mw;
+            }
+            const hw = props && props.highway;
+            switch (hw) {
+                case 'trunk':
+                case 'primary': return 12.0;
+                case 'secondary': return 9.0;
+                case 'tertiary': return 7.0;
+                case 'residential': return 4.5;
+                case 'service': return 3.0;
+                case 'footway': return 1.5;
+                default: return 3.5;
+            }
+        }
+
+        function segmentIntersectionParams(a1, a2, b1, b2) {
+            const x1 = a1.lng, y1 = a1.lat;
+            const x2 = a2.lng, y2 = a2.lat;
+            const x3 = b1.lng, y3 = b1.lat;
+            const x4 = b2.lng, y4 = b2.lat;
+
+            const denom = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4);
+            if (Math.abs(denom) < 1e-12) return null;
+
+            const t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / denom;
+            const u = -((x1 - x2) * (y1 - y3) - (y1 - y2) * (x1 - x3)) / denom;
+            if (t > 0.02 && t < 0.98 && u > 0.02 && u < 0.98) {
+                return {
+                    t,
+                    u,
+                    lat: y1 + t * (y2 - y1),
+                    lng: x1 + t * (x2 - x1)
+                };
+            }
+            return null;
+        }
+
+        function createSpatialGrid(cellDeg = 0.00045) {
+            const cells = new Map();
+            function add(idx, minLat, maxLat, minLng, maxLng) {
+                const r0 = Math.floor(minLat / cellDeg);
+                const r1 = Math.floor(maxLat / cellDeg);
+                const c0 = Math.floor(minLng / cellDeg);
+                const c1 = Math.floor(maxLng / cellDeg);
+                for (let r = r0; r <= r1; r++) {
+                    for (let c = c0; c <= c1; c++) {
+                        const k = r + ':' + c;
+                        let arr = cells.get(k);
+                        if (!arr) { arr = []; cells.set(k, arr); }
+                        arr.push(idx);
+                    }
+                }
+            }
+            function queryBox(minLat, maxLat, minLng, maxLng) {
+                const r0 = Math.floor(minLat / cellDeg);
+                const r1 = Math.floor(maxLat / cellDeg);
+                const c0 = Math.floor(minLng / cellDeg);
+                const c1 = Math.floor(maxLng / cellDeg);
+                const seen = new Set();
+                const out = [];
+                for (let r = r0; r <= r1; r++) {
+                    for (let c = c0; c <= c1; c++) {
+                        const arr = cells.get(r + ':' + c);
+                        if (!arr) continue;
+                        for (let i = 0; i < arr.length; i++) {
+                            const id = arr[i];
+                            if (!seen.has(id)) {
+                                seen.add(id);
+                                out.push(id);
+                            }
+                        }
+                    }
+                }
+                return out;
+            }
+            return { cellDeg, add, queryBox };
+        }
+
+        function buildUnifiedRoadNetwork(geojsonFeatures, roadsList, ppgisList, pointsList, regionsList) {
+            const SNAP_DB_TO_NET_M = 18.0;
+            const SNAP_GEO_GAP_M = 8.0;
+            const OBSTACLE_ROAD_DIST_M = 15.0;
+
+            const nodes = [];
+            const nodeMap = new Map(); // exact key for GeoJSON vertices
+            const nodeGrid = createSpatialGrid(0.00025);
+            const rawEdges = []; // { u, v, roadId, roadName, rawWidth, source, highway, active }
+
+            function addExactNode(lat, lng, source) {
+                const key = lat.toFixed(6) + ',' + lng.toFixed(6);
+                const existing = nodeMap.get(key);
+                if (existing !== undefined) return existing;
+                const id = nodes.length;
+                nodes.push({ id, lat, lng, source: source || 'geojson', isMajorSeed: false });
+                nodeMap.set(key, id);
+                nodeGrid.add(id, lat, lat, lng, lng);
+                return id;
+            }
+
+            function findNearestNodeWithin(lat, lng, maxMeters) {
+                const deg = (maxMeters / 111139) * 1.3;
+                const cand = nodeGrid.queryBox(lat - deg, lat + deg, lng - deg, lng + deg);
+                let bestId = -1;
+                let bestD = maxMeters;
+                const p = { lat, lng };
+                for (let i = 0; i < cand.length; i++) {
+                    const nid = cand[i];
+                    const d = metersBetween(p, nodes[nid]);
+                    if (d <= bestD) {
+                        bestD = d;
+                        bestId = nid;
+                    }
+                }
+                return { nodeId: bestId, dist: bestD };
+            }
+
+            // 1. Nạp toàn bộ mạng lưới GeoJSON
+            (geojsonFeatures || []).forEach((f, fIdx) => {
+                if (!f || !f.geometry) return;
+                const props = f.properties || {};
+                const hw = props.highway || 'unclassified';
+                const rawWidth = getGeoJsonRoadWidth(props);
+                const roadName = props.name || ('Tuyến ' + hw);
+                const lines = f.geometry.type === 'LineString'
+                    ? [f.geometry.coordinates]
+                    : (f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : []);
+                lines.forEach((coords, lIdx) => {
+                    if (!coords || coords.length < 2) return;
+                    let prevNode = null;
+                    for (let i = 0; i < coords.length; i++) {
+                        const lng = parseFloat(coords[i][0]);
+                        const lat = parseFloat(coords[i][1]);
+                        if (isNaN(lat) || isNaN(lng)) continue;
+                        const nid = addExactNode(lat, lng, 'geojson');
+                        if (prevNode !== null && prevNode !== nid) {
+                            rawEdges.push({
+                                u: prevNode,
+                                v: nid,
+                                roadId: 'geo_' + fIdx + '_' + lIdx,
+                                roadName,
+                                rawWidth,
+                                source: 'geojson',
+                                highway: hw,
+                                active: true
+                            });
+                        }
+                        prevNode = nid;
+                    }
+                });
+            });
+
+            // 2. Xây Spatial Grid cho các cạnh hiện có để tự động bắt dính ngã ba / giao cắt
+            const edgeGrid = createSpatialGrid(0.00045);
+            function registerEdgeInGrid(eIdx) {
+                const e = rawEdges[eIdx];
+                const n1 = nodes[e.u], n2 = nodes[e.v];
+                edgeGrid.add(eIdx, Math.min(n1.lat, n2.lat), Math.max(n1.lat, n2.lat), Math.min(n1.lng, n2.lng), Math.max(n1.lng, n2.lng));
+            }
+            for (let i = 0; i < rawEdges.length; i++) {
+                registerEdgeInGrid(i);
+            }
+
+            // Hàm tách một cạnh tại tham số t in (0, 1) và trả về ID nút mới tạo
+            function splitEdgeAt(edgeIdx, splitLat, splitLng, source) {
+                const e = rawEdges[edgeIdx];
+                if (!e || !e.active) return -1;
+                const p1 = nodes[e.u], p2 = nodes[e.v];
+                if (metersBetween({ lat: splitLat, lng: splitLng }, p1) <= 1.5) return e.u;
+                if (metersBetween({ lat: splitLat, lng: splitLng }, p2) <= 1.5) return e.v;
+
+                const midNode = addExactNode(splitLat, splitLng, source || e.source);
+                e.active = false;
+                const idx1 = rawEdges.length;
+                rawEdges.push({
+                    u: e.u, v: midNode, roadId: e.roadId, roadName: e.roadName,
+                    rawWidth: e.rawWidth, source: e.source, highway: e.highway, active: true
+                });
+                const idx2 = rawEdges.length;
+                rawEdges.push({
+                    u: midNode, v: e.v, roadId: e.roadId, roadName: e.roadName,
+                    rawWidth: e.rawWidth, source: e.source, highway: e.highway, active: true
+                });
+                registerEdgeInGrid(idx1);
+                registerEdgeInGrid(idx2);
+                return midNode;
+            }
+
+            // Hàn gắn các đầu cụt GeoJSON nằm rất gần (<= 8m) đoạn GeoJSON khác (lỗi số hóa nhỏ)
+            const geoDeg = new Int32Array(nodes.length);
+            for (let i = 0; i < rawEdges.length; i++) {
+                geoDeg[rawEdges[i].u]++;
+                geoDeg[rawEdges[i].v]++;
+            }
+            const initialGeoNodeCount = nodes.length;
+            const gapPadDeg = (SNAP_GEO_GAP_M / 111139) * 1.4;
+            for (let nid = 0; nid < initialGeoNodeCount; nid++) {
+                if (geoDeg[nid] !== 1) continue;
+                const p = nodes[nid];
+                const cands = edgeGrid.queryBox(p.lat - gapPadDeg, p.lat + gapPadDeg, p.lng - gapPadDeg, p.lng + gapPadDeg);
+                let bestEdgeIdx = -1;
+                let bestProj = null;
+                let bestDist = SNAP_GEO_GAP_M;
+                for (let c = 0; c < cands.length; c++) {
+                    const eIdx = cands[c];
+                    const e = rawEdges[eIdx];
+                    if (!e.active || e.u === nid || e.v === nid) continue;
+                    const proj = projectPointToSegment(p, nodes[e.u], nodes[e.v]);
+                    if (proj.distance < bestDist) {
+                        bestDist = proj.distance;
+                        bestEdgeIdx = eIdx;
+                        bestProj = proj;
+                    }
+                }
+                if (bestEdgeIdx !== -1 && bestProj) {
+                    const targetNode = splitEdgeAt(bestEdgeIdx, bestProj.projLat, bestProj.projLng, 'geojson');
+                    if (targetNode !== -1 && targetNode !== nid) {
+                        const refE = rawEdges[bestEdgeIdx];
+                        const linkIdx = rawEdges.length;
+                        rawEdges.push({
+                            u: nid, v: targetNode, roadId: refE.roadId, roadName: refE.roadName,
+                            rawWidth: Math.min(refE.rawWidth, 3.0), source: 'geojson', highway: refE.highway, active: true
+                        });
+                        registerEdgeInGrid(linkIdx);
+                    }
+                }
+            }
+
+            // 3. Tự động kết nối các tuyến đường DB mới vẽ vào mạng lưới cũ (GeoJSON + DB cũ)
+            const dbSnapPadDeg = (SNAP_DB_TO_NET_M / 111139) * 1.5;
+
+            function attachVertexToNetwork(lat, lng, width, roadId, roadName) {
+                // Ưu tiên gộp hoặc nối vào nút/cạnh gần nhất trong bán kính 18m
+                const nearNode = findNearestNodeWithin(lat, lng, 8.0);
+                if (nearNode.nodeId !== -1) {
+                    return nearNode.nodeId;
+                }
+                const cands = edgeGrid.queryBox(lat - dbSnapPadDeg, lat + dbSnapPadDeg, lng - dbSnapPadDeg, lng + dbSnapPadDeg);
+                let bestEdgeIdx = -1;
+                let bestProj = null;
+                let bestDist = SNAP_DB_TO_NET_M;
+                const pt = { lat, lng };
+                for (let c = 0; c < cands.length; c++) {
+                    const eIdx = cands[c];
+                    const e = rawEdges[eIdx];
+                    if (!e.active || e.roadId === roadId) continue;
+                    const proj = projectPointToSegment(pt, nodes[e.u], nodes[e.v]);
+                    if (proj.distance < bestDist) {
+                        bestDist = proj.distance;
+                        bestEdgeIdx = eIdx;
+                        bestProj = proj;
+                    }
+                }
+
+                const ownNode = addExactNode(lat, lng, 'db');
+                if (bestEdgeIdx !== -1 && bestProj) {
+                    const splitNode = splitEdgeAt(bestEdgeIdx, bestProj.projLat, bestProj.projLng, 'db');
+                    if (splitNode !== -1 && splitNode !== ownNode) {
+                        if (bestDist <= 8.0) {
+                            return splitNode;
+                        }
+                        const linkIdx = rawEdges.length;
+                        rawEdges.push({
+                            u: ownNode,
+                            v: splitNode,
+                            roadId,
+                            roadName,
+                            rawWidth: width,
+                            source: 'db',
+                            highway: 'db_connector',
+                            active: true
+                        });
+                        registerEdgeInGrid(linkIdx);
+                    }
+                }
+                return ownNode;
+            }
+
+            (roadsList || []).forEach((rd, idx) => {
+                if (!rd || !rd.path || rd.path.length < 2) return;
+                const pts = rd.path.map(pt => getVertexLatLng(pt)).filter(Boolean);
+                if (pts.length < 2) return;
+                const roadId = rd.id || ('road_' + idx);
+                const roadName = rd.name || 'Ngõ chưa đặt tên';
+                const rawWidth = parseFloat(rd.width) || 4.0;
+
+                // Nếu tuyến DB đè song song lên đoạn GeoJSON cũ trong 7m -> cập nhật độ rộng khảo sát thực địa cho đoạn GeoJSON đó
+                for (let i = 0; i < pts.length - 1; i++) {
+                    const p1 = pts[i], p2 = pts[i + 1];
+                    const mid = { lat: (p1.lat + p2.lat) * 0.5, lng: (p1.lng + p2.lng) * 0.5 };
+                    const minLat = Math.min(p1.lat, p2.lat) - 0.0001;
+                    const maxLat = Math.max(p1.lat, p2.lat) + 0.0001;
+                    const minLng = Math.min(p1.lng, p2.lng) - 0.0001;
+                    const maxLng = Math.max(p1.lng, p2.lng) + 0.0001;
+                    const nearby = edgeGrid.queryBox(minLat, maxLat, minLng, maxLng);
+                    for (let c = 0; c < nearby.length; c++) {
+                        const e = rawEdges[nearby[c]];
+                        if (!e.active || e.source !== 'geojson') continue;
+                        const d1 = projectPointToSegment(nodes[e.u], p1, p2).distance;
+                        const d2 = projectPointToSegment(nodes[e.v], p1, p2).distance;
+                        const eMid = { lat: (nodes[e.u].lat + nodes[e.v].lat) * 0.5, lng: (nodes[e.u].lng + nodes[e.v].lng) * 0.5 };
+                        const dM = projectPointToSegment(eMid, p1, p2).distance;
+                        if (d1 <= 7.0 && d2 <= 7.0 && dM <= 7.0) {
+                            e.rawWidth = rawWidth;
+                            e.roadName = roadName + ' (Đã khảo sát)';
+                        }
+                    }
+                }
+
+                // Gắn các đỉnh tuyến DB mới và kiểm tra giao cắt giữa các đoạn mới với toàn mạng lưới
+                const attachedNodes = pts.map(p => attachVertexToNetwork(p.lat, p.lng, rawWidth, roadId, roadName));
+                for (let i = 0; i < attachedNodes.length - 1; i++) {
+                    let u = attachedNodes[i];
+                    let v = attachedNodes[i + 1];
+                    if (u === v) continue;
+                    const pU = nodes[u], pV = nodes[v];
+                    if (metersBetween(pU, pV) < 0.2) continue;
+
+                    // Kiểm tra giao cắt đoạn (pU, pV) với các cạnh đã có trong lưới
+                    const cands = edgeGrid.queryBox(
+                        Math.min(pU.lat, pV.lat) - 0.0001,
+                        Math.max(pU.lat, pV.lat) + 0.0001,
+                        Math.min(pU.lng, pV.lng) - 0.0001,
+                        Math.max(pU.lng, pV.lng) + 0.0001
+                    );
+                    const crossings = [];
+                    for (let c = 0; c < cands.length; c++) {
+                        const eIdx = cands[c];
+                        const e = rawEdges[eIdx];
+                        if (!e.active || e.roadId === roadId || e.u === u || e.v === u || e.u === v || e.v === v) continue;
+                        const inter = segmentIntersectionParams(pU, pV, nodes[e.u], nodes[e.v]);
+                        if (inter) {
+                            crossings.push({ t: inter.t, lat: inter.lat, lng: inter.lng, eIdx });
+                        }
+                    }
+                    crossings.sort((a, b) => a.t - b.t);
+
+                    let curr = u;
+                    for (let x = 0; x < crossings.length; x++) {
+                        const cr = crossings[x];
+                        const mid = splitEdgeAt(cr.eIdx, cr.lat, cr.lng, 'db');
+                        if (mid !== -1 && mid !== curr && mid !== v) {
+                            const eIdx1 = rawEdges.length;
+                            rawEdges.push({
+                                u: curr, v: mid, roadId, roadName, rawWidth,
+                                source: 'db', highway: 'db_alley', active: true
+                            });
+                            registerEdgeInGrid(eIdx1);
+                            curr = mid;
+                        }
+                    }
+                    if (curr !== v) {
+                        const eIdxFinal = rawEdges.length;
+                        rawEdges.push({
+                            u: curr, v, roadId, roadName, rawWidth,
+                            source: 'db', highway: 'db_alley', active: true
+                        });
+                        registerEdgeInGrid(eIdxFinal);
+                    }
+                }
+            });
+
+            // 4. Hoàn thiện danh sách cạnh hoạt động, áp dụng vật cản PPGIS (obstacle) & dựng adjacency + spatial grid
+            const obstacles = (ppgisList || []).filter(p => p && p.category === 'obstacle');
+            const edges = [];
+            const adj = Array.from({ length: nodes.length }, () => []);
+            const finalEdgeGrid = createSpatialGrid(0.00045);
+
+            for (let i = 0; i < rawEdges.length; i++) {
+                const re = rawEdges[i];
+                if (!re.active || re.u === re.v) continue;
+                const p1 = nodes[re.u], p2 = nodes[re.v];
+                const len = metersBetween(p1, p2);
+                if (len < 0.2) continue;
+
+                let obstacleBlocked = false;
+                let blockingObstacleTitle = null;
+                for (let o = 0; o < obstacles.length; o++) {
+                    const obs = obstacles[o];
+                    if (Math.abs(obs.lat - (p1.lat + p2.lat) * 0.5) > 0.0025 ||
+                        Math.abs(obs.lng - (p1.lng + p2.lng) * 0.5) > 0.0025) continue;
+                    const dObs = pointToSegmentDistance({ lat: obs.lat, lng: obs.lng }, p1, p2);
+                    if (dObs <= OBSTACLE_ROAD_DIST_M) {
+                        obstacleBlocked = true;
+                        blockingObstacleTitle = obs.title || 'Vật cản';
+                        break;
+                    }
+                }
+
+                const effectiveWidth = obstacleBlocked ? Math.min(re.rawWidth, 1.8) : re.rawWidth;
+                const edgeObj = {
+                    id: edges.length,
+                    u: re.u,
+                    v: re.v,
+                    p1: { lat: p1.lat, lng: p1.lng },
+                    p2: { lat: p2.lat, lng: p2.lng },
+                    minLat: Math.min(p1.lat, p2.lat),
+                    maxLat: Math.max(p1.lat, p2.lat),
+                    minLng: Math.min(p1.lng, p2.lng),
+                    maxLng: Math.max(p1.lng, p2.lng),
+                    lengthMeters: len,
+                    roadId: re.roadId,
+                    roadName: re.roadName,
+                    rawWidth: re.rawWidth,
+                    effectiveWidth,
+                    source: re.source,
+                    highway: re.highway,
+                    obstacleBlocked,
+                    blockingObstacleTitle
+                };
+                edges.push(edgeObj);
+                adj[re.u].push(edgeObj);
+                adj[re.v].push(edgeObj);
+                finalEdgeGrid.add(edgeObj.id, edgeObj.minLat, edgeObj.maxLat, edgeObj.minLng, edgeObj.maxLng);
+            }
+
+            const nCount = nodes.length;
+            const truckReachable = new Uint8Array(nCount);
+            const truckBottleneck = new Float32Array(nCount);
+            const entranceDist = new Float64Array(nCount).fill(999999);
+            const hoseDist = new Float64Array(nCount).fill(999999);
+            const hoseBottleneck = new Float32Array(nCount);
+
+            if (nCount === 0 || edges.length === 0) {
+                return {
+                    nodes, edges, adj, edgeGrid: finalEdgeGrid,
+                    truckReachable, truckBottleneck, entranceDist, hoseDist, hoseBottleneck,
+                    nodeFireDist: new Float64Array(0), nodeHospitalDist: new Float64Array(0),
+                    nodeWaterList: [], nodeExtList: [],
+                    waterSources: [], extSources: [], fireAnchors: [], hospitalAnchors: []
+                };
+            }
+
+            // 5. Tính khả năng tiếp cận xe chữa cháy (>= 3.5m) & độ sâu rải vòi bằng MinHeap
+            // Thành phần liên thông
+            const compId = new Int32Array(nCount).fill(-1);
+            const components = [];
+            for (let i = 0; i < nCount; i++) {
+                if (compId[i] !== -1) continue;
+                const comp = [];
+                const q = [i];
+                compId[i] = components.length;
+                while (q.length > 0) {
+                    const curr = q.pop();
+                    comp.push(curr);
+                    const list = adj[curr];
+                    for (let k = 0; k < list.length; k++) {
+                        const e = list[k];
+                        const nxt = e.u === curr ? e.v : e.u;
+                        if (compId[nxt] === -1) {
+                            compId[nxt] = components.length;
+                            q.push(nxt);
+                        }
+                    }
+                }
+                components.push(comp);
+            }
+
+            // Pass 1: Lan truyền xe chữa cháy từ đường lớn (>= 5.0m) qua mạng >= 3.5m
+            const truckHeap = new MinHeap();
+            const hoseHeap = new MinHeap();
+            const entHeap = new MinHeap();
+
+            components.forEach(comp => {
+                const wide5Seeds = [];
+                const wide35Seeds = [];
+                for (let idx = 0; idx < comp.length; idx++) {
+                    const nid = comp[idx];
+                    const list = adj[nid];
+                    let has5 = false, has35 = false;
+                    for (let k = 0; k < list.length; k++) {
+                        if (list[k].effectiveWidth >= 5.0) has5 = true;
+                        if (list[k].effectiveWidth >= 3.5) has35 = true;
+                    }
+                    if (has5) wide5Seeds.push(nid);
+                    if (has35) wide35Seeds.push(nid);
+                }
+                const seeds = wide5Seeds.length > 0 ? wide5Seeds : wide35Seeds;
+                if (seeds.length > 0) {
+                    for (let idx = 0; idx < seeds.length; idx++) {
+                        const nid = seeds[idx];
+                        nodes[nid].isMajorSeed = true;
+                        let maxW = 0;
+                        const list = adj[nid];
+                        for (let k = 0; k < list.length; k++) {
+                            if (list[k].effectiveWidth > maxW) maxW = list[k].effectiveWidth;
+                        }
+                        truckReachable[nid] = 1;
+                        truckBottleneck[nid] = maxW;
+                        truckHeap.push({ node: nid, dist: -maxW }); // max-bottleneck heap
+                        entranceDist[nid] = 0;
+                        entHeap.push({ node: nid, dist: 0 });
+                    }
+                } else if (comp.length > 0) {
+                    // Thành phần cô lập toàn ngõ hẹp < 3.5m
+                    let bestMouth = comp[0];
+                    let bestW = 0;
+                    for (let idx = 0; idx < comp.length; idx++) {
+                        const nid = comp[idx];
+                        const list = adj[nid];
+                        let mw = 0;
+                        for (let k = 0; k < list.length; k++) if (list[k].effectiveWidth > mw) mw = list[k].effectiveWidth;
+                        if (list.length === 1 && mw >= bestW) { bestMouth = nid; bestW = mw; }
+                    }
+                    entranceDist[bestMouth] = 0;
+                    entHeap.push({ node: bestMouth, dist: 0 });
+                    hoseDist[bestMouth] = 0;
+                    hoseBottleneck[bestMouth] = bestW || 2.0;
+                    hoseHeap.push({ node: bestMouth, dist: 0 });
+                }
+            });
+
+            while (truckHeap.size > 0) {
+                const top = truckHeap.pop();
+                const u = top.node;
+                const curW = -top.dist;
+                if (curW < truckBottleneck[u]) continue;
+                const list = adj[u];
+                for (let k = 0; k < list.length; k++) {
+                    const e = list[k];
+                    if (e.effectiveWidth < 3.5) continue;
+                    const v = e.u === u ? e.v : e.u;
+                    const candW = Math.min(truckBottleneck[u], e.effectiveWidth);
+                    if (!truckReachable[v] || candW > truckBottleneck[v]) {
+                        truckReachable[v] = 1;
+                        truckBottleneck[v] = candW;
+                        truckHeap.push({ node: v, dist: -candW });
+                    }
+                }
+            }
+
+            while (entHeap.size > 0) {
+                const top = entHeap.pop();
+                const u = top.node;
+                if (top.dist > entranceDist[u]) continue;
+                const list = adj[u];
+                for (let k = 0; k < list.length; k++) {
+                    const e = list[k];
+                    const v = e.u === u ? e.v : e.u;
+                    const nd = top.dist + e.lengthMeters;
+                    if (nd < entranceDist[v]) {
+                        entranceDist[v] = nd;
+                        entHeap.push({ node: v, dist: nd });
+                    }
+                }
+            }
+
+            for (let i = 0; i < nCount; i++) {
+                if (truckReachable[i]) {
+                    hoseDist[i] = 0;
+                    hoseBottleneck[i] = truckBottleneck[i];
+                    hoseHeap.push({ node: i, dist: 0 });
+                }
+            }
+            while (hoseHeap.size > 0) {
+                const top = hoseHeap.pop();
+                const u = top.node;
+                if (top.dist > hoseDist[u] + 1e-6) continue;
+                const list = adj[u];
+                for (let k = 0; k < list.length; k++) {
+                    const e = list[k];
+                    const v = e.u === u ? e.v : e.u;
+                    const nd = top.dist + e.lengthMeters;
+                    const nb = Math.min(hoseBottleneck[u] || e.effectiveWidth, e.effectiveWidth);
+                    if (nd < hoseDist[v] - 1e-6 || (Math.abs(nd - hoseDist[v]) <= 1e-6 && nb > hoseBottleneck[v])) {
+                        hoseDist[v] = nd;
+                        hoseBottleneck[v] = nb;
+                        hoseHeap.push({ node: v, dist: nd });
+                    }
+                }
+            }
+
+            // 6. Gắn tất cả các điểm tiện ích (nguồn nước, trạm PCCC, bình chữa cháy, bệnh viện) lên mạng lưới & tiền tính khoảng cách cho Heatmap
+            const cachePartial = { nodes, edges, adj, edgeGrid: finalEdgeGrid };
+
+            function snapToNet(lat, lng, maxSearchM = 400) {
+                const p = { lat, lng };
+                let bestEdge = null;
+                let bestProj = null;
+                let minDist = 999999;
+                const radii = [0.0006, 0.0015, 0.004];
+                for (let r = 0; r < radii.length; r++) {
+                    const pad = radii[r];
+                    const cands = finalEdgeGrid.queryBox(lat - pad, lat + pad, lng - pad, lng + pad);
+                    if (cands.length === 0) continue;
+                    for (let i = 0; i < cands.length; i++) {
+                        const e = edges[cands[i]];
+                        const proj = projectPointToSegment(p, e.p1, e.p2);
+                        if (proj.distance < minDist) {
+                            minDist = proj.distance;
+                            bestEdge = e;
+                            bestProj = proj;
+                        }
+                    }
+                    if (bestEdge && minDist <= pad * 111139) break;
+                }
+                if (!bestEdge) {
+                    // Fallback quét toàn bộ nếu điểm ở rất xa mạng lưới (ví dụ trạm cứu hỏa ngoài phường)
+                    for (let i = 0; i < edges.length; i++) {
+                        const e = edges[i];
+                        const proj = projectPointToSegment(p, e.p1, e.p2);
+                        if (proj.distance < minDist) {
+                            minDist = proj.distance;
+                            bestEdge = e;
+                            bestProj = proj;
+                        }
+                    }
+                }
+                if (!bestEdge || minDist > maxSearchM && maxSearchM < 99999) return null;
+                return {
+                    edge: bestEdge,
+                    proj: bestProj,
+                    snapDist: minDist,
+                    distToU: minDist + bestProj.t * bestEdge.lengthMeters,
+                    distToV: minDist + (1 - bestProj.t) * bestEdge.lengthMeters
+                };
+            }
+
+            const points = pointsList || [];
+            const regions = regionsList || [];
+            const ppgisDamagedHydrants = (ppgisList || []).filter(p => p && p.category === 'damaged_hydrant');
+
+            // 6A. Nguồn nước (water_point + water_surface)
+            const waterSources = [];
+            const waterPoints = points.filter(p => p && p.category === 'water_point');
+            waterPoints.forEach((wp, idx) => {
+                const snap = snapToNet(wp.lat, wp.lng, 999999);
+                if (!snap) return;
+                let effectiveness = 1.0;
+                for (let d = 0; d < ppgisDamagedHydrants.length; d++) {
+                    if (metersBetween(wp, ppgisDamagedHydrants[d]) <= 20) {
+                        effectiveness = 0.25;
+                        break;
+                    }
+                }
+                waterSources.push({
+                    id: wp.id || ('wp_' + idx),
+                    name: wp.name || 'Điểm cấp nước',
+                    type: 'water_point',
+                    lat: wp.lat,
+                    lng: wp.lng,
+                    effectiveness,
+                    anchors: [snap]
+                });
+            });
+
+            const waterSurfaces = regions.filter(r => r && r.category === 'water_surface');
+            waterSurfaces.forEach((ws, idx) => {
+                if (!ws.vertices || ws.vertices.length < 3) return;
+                const verts = ws.vertices.map(v => getVertexLatLng(v)).filter(Boolean);
+                if (verts.length < 3) return;
+                const anchors = [];
+                for (let i = 0; i < verts.length; i++) {
+                    const a = verts[i];
+                    const b = verts[(i + 1) % verts.length];
+                    const snapA = snapToNet(a.lat, a.lng, 999999);
+                    if (snapA) anchors.push({ ...snapA, targetLat: a.lat, targetLng: a.lng });
+                    const segM = metersBetween(a, b);
+                    const steps = Math.min(8, Math.floor(segM / 45));
+                    for (let s = 1; s <= steps; s++) {
+                        const frac = s / (steps + 1);
+                        const mLat = a.lat + frac * (b.lat - a.lat);
+                        const mLng = a.lng + frac * (b.lng - a.lng);
+                        const snapM = snapToNet(mLat, mLng, 999999);
+                        if (snapM) anchors.push({ ...snapM, targetLat: mLat, targetLng: mLng });
+                    }
+                }
+                if (anchors.length > 0) {
+                    waterSources.push({
+                        id: ws.id || ('ws_' + idx),
+                        name: ws.name || 'Bề mặt nước',
+                        type: 'water_surface',
+                        lat: anchors[0].targetLat,
+                        lng: anchors[0].targetLng,
+                        effectiveness: 1.0,
+                        anchors
+                    });
+                }
+            });
+
+            // 6B. Bình chữa cháy (pccc_station + PPGIS extinguisher)
+            const extSources = [];
+            points.filter(p => p && p.category === 'pccc_station').forEach((ext, idx) => {
+                const snap = snapToNet(ext.lat, ext.lng, 999999);
+                if (snap) {
+                    extSources.push({
+                        id: ext.id || ('ext_' + idx),
+                        name: ext.name || 'Bình PCCC công cộng',
+                        sourceType: 'station',
+                        lat: ext.lat,
+                        lng: ext.lng,
+                        snap
+                    });
+                }
+            });
+            (ppgisList || []).filter(p => p && p.category === 'extinguisher').forEach((ext, idx) => {
+                const snap = snapToNet(ext.lat, ext.lng, 999999);
+                if (snap) {
+                    extSources.push({
+                        id: ext.id || ('pext_' + idx),
+                        name: ext.title || 'Bình PCCC Tổ liên gia (PPGIS)',
+                        sourceType: 'ppgis',
+                        lat: ext.lat,
+                        lng: ext.lng,
+                        snap
+                    });
+                }
+            });
+
+            // 6C. Trạm cứu hỏa & Bệnh viện
+            const fireAnchors = points.filter(p => p && p.category === 'fire_station').map((st, idx) => {
+                const snap = snapToNet(st.lat, st.lng, 999999);
+                return snap ? { id: st.id || ('fs_' + idx), name: st.name || 'Trạm cứu hỏa', lat: st.lat, lng: st.lng, snap } : null;
+            }).filter(Boolean);
+
+            const hospitalAnchors = points.filter(p => p && p.category === 'hospital').map((hp, idx) => {
+                const snap = snapToNet(hp.lat, hp.lng, 999999);
+                return snap ? { id: hp.id || ('hp_' + idx), name: hp.name || 'Bệnh viện', lat: hp.lat, lng: hp.lng, snap } : null;
+            }).filter(Boolean);
+
+            // Tiền tính khoảng cách trên mạng lưới cho Heatmap
+            function computeMultiSourceDist(anchors) {
+                const distArr = new Float64Array(nCount).fill(999999);
+                if (!anchors || anchors.length === 0) return distArr;
+                const heap = new MinHeap();
+                anchors.forEach(a => {
+                    const s = a.snap;
+                    if (s.distToU < distArr[s.edge.u]) {
+                        distArr[s.edge.u] = s.distToU;
+                        heap.push({ node: s.edge.u, dist: s.distToU });
+                    }
+                    if (s.distToV < distArr[s.edge.v]) {
+                        distArr[s.edge.v] = s.distToV;
+                        heap.push({ node: s.edge.v, dist: s.distToV });
+                    }
+                });
+                while (heap.size > 0) {
+                    const top = heap.pop();
+                    const u = top.node;
+                    if (top.dist > distArr[u]) continue;
+                    const list = adj[u];
+                    for (let k = 0; k < list.length; k++) {
+                        const e = list[k];
+                        const v = e.u === u ? e.v : e.u;
+                        const nd = top.dist + e.lengthMeters;
+                        if (nd < distArr[v]) {
+                            distArr[v] = nd;
+                            heap.push({ node: v, dist: nd });
+                        }
+                    }
+                }
+                return distArr;
+            }
+
+            const nodeFireDist = computeMultiSourceDist(fireAnchors);
+            const nodeHospitalDist = computeMultiSourceDist(hospitalAnchors);
+
+            // Bounded Dijkstra cục bộ cho nguồn nước (<= 460m) và bình PCCC (<= 160m)
+            const nodeWaterList = Array.from({ length: nCount }, () => null);
+            const localDist = new Float64Array(nCount).fill(999999);
+            const touched = [];
+
+            function runBoundedContrib(anchorsList, maxRadius, targetNodeArray, sourceIdx) {
+                const heap = new MinHeap();
+                touched.length = 0;
+                anchorsList.forEach(s => {
+                    if (s.distToU <= maxRadius && s.distToU < localDist[s.edge.u]) {
+                        if (localDist[s.edge.u] === 999999) touched.push(s.edge.u);
+                        localDist[s.edge.u] = s.distToU;
+                        heap.push({ node: s.edge.u, dist: s.distToU });
+                    }
+                    if (s.distToV <= maxRadius && s.distToV < localDist[s.edge.v]) {
+                        if (localDist[s.edge.v] === 999999) touched.push(s.edge.v);
+                        localDist[s.edge.v] = s.distToV;
+                        heap.push({ node: s.edge.v, dist: s.distToV });
+                    }
+                });
+                while (heap.size > 0) {
+                    const top = heap.pop();
+                    const u = top.node;
+                    if (top.dist > localDist[u] || top.dist > maxRadius) continue;
+                    const list = adj[u];
+                    for (let k = 0; k < list.length; k++) {
+                        const e = list[k];
+                        const v = e.u === u ? e.v : e.u;
+                        const nd = top.dist + e.lengthMeters;
+                        if (nd <= maxRadius && nd < localDist[v]) {
+                            if (localDist[v] === 999999) touched.push(v);
+                            localDist[v] = nd;
+                            heap.push({ node: v, dist: nd });
+                        }
+                    }
+                }
+                for (let t = 0; t < touched.length; t++) {
+                    const nid = touched[t];
+                    if (!targetNodeArray[nid]) targetNodeArray[nid] = [];
+                    targetNodeArray[nid].push({ idx: sourceIdx, dist: localDist[nid] });
+                    localDist[nid] = 999999;
+                }
+            }
+
+            waterSources.forEach((ws, idx) => runBoundedContrib(ws.anchors, 460, nodeWaterList, idx));
+            const nodeExtList = Array.from({ length: nCount }, () => null);
+            extSources.forEach((es, idx) => runBoundedContrib([es.snap], 160, nodeExtList, idx));
+
+            return {
+                nodes,
+                edges,
+                adj,
+                edgeGrid: finalEdgeGrid,
+                truckReachable,
+                truckBottleneck,
+                entranceDist,
+                hoseDist,
+                hoseBottleneck,
+                snapToNet,
+                waterSources,
+                extSources,
+                fireAnchors,
+                hospitalAnchors,
+                nodeFireDist,
+                nodeHospitalDist,
+                nodeWaterList,
+                nodeExtList
+            };
+        }
+
+        function rebuildRoadNetworkCache() {
+            const points = isFirebaseConnected ? (window.cachedPoints || []) : getFromLocalStorage('points');
+            const regions = isFirebaseConnected ? (window.cachedRegions || []) : getFromLocalStorage('regions');
+            const roads = isFirebaseConnected ? (window.cachedRoads || []) : getFromLocalStorage('roads');
+            const ppgis = isFirebaseConnected ? (window.cachedPPGIS || []) : getFromLocalStorage('ppgis');
+            window.roadNetworkCache = buildUnifiedRoadNetwork(window.geoJsonFeatures || [], roads, ppgis, points, regions);
+        }
+
+        function snapNewRoadEndpointsToNetwork(pts) {
+            if (!pts || pts.length < 2 || !window.roadNetworkCache || !window.roadNetworkCache.edges || window.roadNetworkCache.edges.length === 0) {
+                return pts;
+            }
+            const cache = window.roadNetworkCache;
+            const SNAP_MAX_M = 18.0;
+            const out = pts.map(p => [p[0], p[1]]);
+            const indicesToSnap = [0, out.length - 1];
+            indicesToSnap.forEach(idx => {
+                const lat = out[idx][0], lng = out[idx][1];
+                const snap = cache.snapToNet ? cache.snapToNet(lat, lng, SNAP_MAX_M) : null;
+                if (snap && snap.snapDist <= SNAP_MAX_M) {
+                    out[idx] = [snap.proj.projLat, snap.proj.projLng];
+                }
+            });
+            return out;
+        }
+
+        function analyzeRoadNetworkAccess(targetLat, targetLng) {
+            if (!window.roadNetworkCache) {
+                rebuildRoadNetworkCache();
+            }
+            const cache = window.roadNetworkCache;
+            if (!cache || !cache.edges || cache.edges.length === 0) {
+                return {
+                    isNearAlley: false,
+                    distToRoad: 999999,
+                    localRawWidth: 5.0,
+                    localEffectiveWidth: 5.0,
+                    bottleneckWidth: 5.0,
+                    networkHoseDist: 0,
+                    totalHoseDist: 0,
+                    depthFromEntrance: 0,
+                    truckReachable: false,
+                    obstacleBlocked: false,
+                    blockingObstacleTitle: null,
+                    roadName: null,
+                    bestEdge: null,
+                    bestProj: null
+                };
+            }
+
+            const p = { lat: targetLat, lng: targetLng };
+            const padDeg = 0.0006; // ~66m
+            const cands = cache.edgeGrid.queryBox(targetLat - padDeg, targetLat + padDeg, targetLng - padDeg, targetLng + padDeg);
+
+            let bestDbEdge = null, bestDbProj = null, minDbDist = 999999;
+            let bestAnyEdge = null, bestAnyProj = null, minAnyDist = 999999;
+
+            for (let i = 0; i < cands.length; i++) {
+                const e = cache.edges[cands[i]];
+                const proj = projectPointToSegment(p, e.p1, e.p2);
+                if (proj.distance < minAnyDist) {
+                    minAnyDist = proj.distance;
+                    bestAnyEdge = e;
+                    bestAnyProj = proj;
+                }
+                if (e.source === 'db' && proj.distance < minDbDist) {
+                    minDbDist = proj.distance;
+                    bestDbEdge = e;
+                    bestDbProj = proj;
+                }
+            }
+
+            // Ưu tiên tuyến đường do người dùng khảo sát (DB) nếu nằm trong 15m (hoặc gần tương đương GeoJSON)
+            let bestEdge = bestAnyEdge;
+            let bestProj = bestAnyProj;
+            let minDist = minAnyDist;
+            if (bestDbEdge && minDbDist <= 50 && (minDbDist <= 15 || minDbDist <= minAnyDist + 6)) {
+                bestEdge = bestDbEdge;
+                bestProj = bestDbProj;
+                minDist = minDbDist;
+            }
+
+            if (!bestEdge || minDist > 50) {
+                return {
+                    isNearAlley: false,
+                    distToRoad: minDist,
+                    localRawWidth: 5.0,
+                    localEffectiveWidth: 5.0,
+                    bottleneckWidth: 5.0,
+                    networkHoseDist: 0,
+                    totalHoseDist: 0,
+                    depthFromEntrance: 0,
+                    truckReachable: false,
+                    obstacleBlocked: false,
+                    blockingObstacleTitle: null,
+                    roadName: null,
+                    bestEdge: bestAnyEdge,
+                    bestProj: bestAnyProj
+                };
+            }
+
+            const segLen = bestEdge.lengthMeters;
+            const dFromU = bestProj.t * segLen;
+            const dFromV = (1 - bestProj.t) * segLen;
+            const depthFromEntrance = Math.min(
+                (cache.entranceDist[bestEdge.u] ?? 0) + dFromU,
+                (cache.entranceDist[bestEdge.v] ?? 0) + dFromV
+            );
+
+            const edgeIsTruckReachable = bestEdge.effectiveWidth >= 3.5 &&
+                (cache.truckReachable[bestEdge.u] || cache.truckReachable[bestEdge.v]);
+
+            let networkHoseDist = 0;
+            let bottleneckWidth = bestEdge.effectiveWidth;
+
+            if (edgeIsTruckReachable) {
+                networkHoseDist = 0;
+                const reachBottleU = cache.truckReachable[bestEdge.u] ? cache.truckBottleneck[bestEdge.u] : 0;
+                const reachBottleV = cache.truckReachable[bestEdge.v] ? cache.truckBottleneck[bestEdge.v] : 0;
+                const bestNodeBottle = Math.max(reachBottleU, reachBottleV);
+                bottleneckWidth = bestNodeBottle > 0 ? Math.min(bestEdge.effectiveWidth, bestNodeBottle) : bestEdge.effectiveWidth;
+            } else {
+                const hoseU = (cache.hoseDist[bestEdge.u] ?? 0) + dFromU;
+                const hoseV = (cache.hoseDist[bestEdge.v] ?? 0) + dFromV;
+                if (hoseU <= hoseV) {
+                    networkHoseDist = hoseU;
+                    const bU = cache.hoseBottleneck[bestEdge.u] || bestEdge.effectiveWidth;
+                    bottleneckWidth = Math.min(bestEdge.effectiveWidth, bU);
+                } else {
+                    networkHoseDist = hoseV;
+                    const bV = cache.hoseBottleneck[bestEdge.v] || bestEdge.effectiveWidth;
+                    bottleneckWidth = Math.min(bestEdge.effectiveWidth, bV);
+                }
+            }
+
+            return {
+                isNearAlley: true,
+                distToRoad: minDist,
+                localRawWidth: bestEdge.rawWidth,
+                localEffectiveWidth: bestEdge.effectiveWidth,
+                bottleneckWidth,
+                networkHoseDist,
+                totalHoseDist: networkHoseDist + minDist,
+                depthFromEntrance,
+                truckReachable: edgeIsTruckReachable,
+                obstacleBlocked: bestEdge.obstacleBlocked,
+                blockingObstacleTitle: bestEdge.blockingObstacleTitle,
+                roadName: bestEdge.roadName,
+                bestEdge,
+                bestProj
+            };
+        }
+
+        function runTargetNetworkDijkstra(targetLat, targetLng, cache) {
+            const targetSnap = cache.snapToNet ? cache.snapToNet(targetLat, targetLng, 999999) : null;
+            if (!targetSnap) return null;
+
+            const nCount = cache.nodes.length;
+            const distArr = new Float64Array(nCount).fill(999999);
+            const parentNode = new Int32Array(nCount).fill(-1);
+            const heap = new MinHeap();
+
+            const e = targetSnap.edge;
+            distArr[e.u] = targetSnap.distToU;
+            heap.push({ node: e.u, dist: targetSnap.distToU });
+            if (targetSnap.distToV < distArr[e.v]) {
+                distArr[e.v] = targetSnap.distToV;
+                heap.push({ node: e.v, dist: targetSnap.distToV });
+            }
+
+            while (heap.size > 0) {
+                const top = heap.pop();
+                const u = top.node;
+                if (top.dist > distArr[u]) continue;
+                const list = cache.adj[u];
+                for (let k = 0; k < list.length; k++) {
+                    const edge = list[k];
+                    const v = edge.u === u ? edge.v : edge.u;
+                    const nd = top.dist + edge.lengthMeters;
+                    if (nd < distArr[v]) {
+                        distArr[v] = nd;
+                        parentNode[v] = u;
+                        heap.push({ node: v, dist: nd });
+                    }
+                }
+            }
+
+            function measureAndBuildPath(anchorSnap, endLat, endLng, withPath) {
+                if (!anchorSnap) return { dist: 999999, path: null };
+                if (anchorSnap.edge.id === targetSnap.edge.id) {
+                    const directAlong = Math.abs(targetSnap.proj.t - anchorSnap.proj.t) * targetSnap.edge.lengthMeters;
+                    const total = targetSnap.snapDist + directAlong + anchorSnap.snapDist;
+                    const path = withPath ? [
+                        [targetLat, targetLng],
+                        [targetSnap.proj.projLat, targetSnap.proj.projLng],
+                        [anchorSnap.proj.projLat, anchorSnap.proj.projLng],
+                        [endLat, endLng]
+                    ] : null;
+                    return { dist: total, path };
+                }
+
+                const dViaU = distArr[anchorSnap.edge.u] + anchorSnap.distToU;
+                const dViaV = distArr[anchorSnap.edge.v] + anchorSnap.distToV;
+                const endNode = dViaU <= dViaV ? anchorSnap.edge.u : anchorSnap.edge.v;
+                const total = Math.min(dViaU, dViaV);
+
+                if (total >= 999990) {
+                    // Thành phần bị ngắt kết nối hoàn toàn khỏi mạng lưới
+                    return { dist: 999999, path: null };
+                }
+
+                if (!withPath) return { dist: total, path: null };
+
+                const nodeChain = [];
+                let curr = endNode;
+                let guard = 0;
+                while (curr !== -1 && guard < nCount) {
+                    nodeChain.push([cache.nodes[curr].lat, cache.nodes[curr].lng]);
+                    curr = parentNode[curr];
+                    guard++;
+                }
+                nodeChain.reverse();
+
+                const fullPath = [[targetLat, targetLng]];
+                if (targetSnap.snapDist > 0.5) {
+                    fullPath.push([targetSnap.proj.projLat, targetSnap.proj.projLng]);
+                }
+                nodeChain.forEach(pt => fullPath.push(pt));
+                if (anchorSnap.snapDist > 0.5) {
+                    fullPath.push([anchorSnap.proj.projLat, anchorSnap.proj.projLng]);
+                }
+                fullPath.push([endLat, endLng]);
+
+                return { dist: total, path: fullPath };
+            }
+
+            // Tìm đường từ điểm chấm tới nút xe chữa cháy gần nhất (cho tuyến tiếp cận ngõ hẹp)
+            function findNearestTruckPath() {
+                let bestNode = -1;
+                let bestD = 999999;
+                for (let i = 0; i < nCount; i++) {
+                    if (cache.truckReachable[i] && distArr[i] < bestD) {
+                        bestD = distArr[i];
+                        bestNode = i;
+                    }
+                }
+                if (bestNode === -1 || bestD >= 999990) return null;
+                const nodeChain = [];
+                let curr = bestNode;
+                let guard = 0;
+                while (curr !== -1 && guard < nCount) {
+                    nodeChain.push([cache.nodes[curr].lat, cache.nodes[curr].lng]);
+                    curr = parentNode[curr];
+                    guard++;
+                }
+                nodeChain.reverse();
+                const fullPath = [[targetLat, targetLng]];
+                if (targetSnap.snapDist > 0.5) {
+                    fullPath.push([targetSnap.proj.projLat, targetSnap.proj.projLng]);
+                }
+                nodeChain.forEach(pt => fullPath.push(pt));
+                return { dist: bestD, path: fullPath };
+            }
+
+            return { targetSnap, distArr, measureAndBuildPath, findNearestTruckPath };
+        }
+
+        function drawSafetyScoreRoutes(targetLat, targetLng, details) {
+            routeOverlayGroup.clearLayers();
+            if (!details || details.isWaterSurface || !details.usedRoutes) return;
+
+            const originIcon = L.divIcon({
+                className: 'score-origin-pin',
+                html: `<div style="width:16px;height:16px;border-radius:50%;background:#0f172a;border:3px solid #38bdf8;box-shadow:0 0 10px rgba(15,23,42,0.6);"></div>`,
+                iconSize: [16, 16],
+                iconAnchor: [8, 8]
+            });
+            L.marker([targetLat, targetLng], { icon: originIcon })
+                .bindPopup(`<b>🎯 Vị trí đang chấm điểm</b><br>Chỉ số an toàn: <b>${details.finalScore}/100</b>`)
+                .addTo(routeOverlayGroup);
+
+            const ur = details.usedRoutes;
+
+            // 1. Tuyến tiếp cận từ đường xe PCCC vào ngõ hẹp
+            if (ur.alleyApproach && ur.alleyApproach.path && ur.alleyApproach.path.length >= 2) {
+                L.polyline(ur.alleyApproach.path, {
+                    color: '#7c3aed',
+                    weight: 5,
+                    opacity: 0.9,
+                    dashArray: '8, 6'
+                }).bindPopup(`<b>🛣️ Tuyến tiếp cận ngõ từ điểm đỗ xe PCCC</b><br>Quãng đường: <b>${Math.round(ur.alleyApproach.dist)}m</b><br>Cổ chai nhỏ nhất: <b>${details.roadAccess.bottleneckWidth.toFixed(1)}m</b>`)
+                  .addTo(routeOverlayGroup);
+            }
+
+            // 2. Các tuyến tới nguồn nước PCCC đã sử dụng
+            if (ur.waters && ur.waters.length > 0) {
+                ur.waters.forEach((w, idx) => {
+                    if (!w.path || w.path.length < 2) return;
+                    const isPrimary = idx === 0;
+                    L.polyline(w.path, {
+                        color: isPrimary ? '#0284c7' : '#38bdf8',
+                        weight: isPrimary ? 4.5 : 3,
+                        opacity: isPrimary ? 0.92 : 0.72,
+                        dashArray: w.isFallback ? '5, 7' : (isPrimary ? null : '6, 5')
+                    }).bindPopup(`<b>💧 Tuyến tới nguồn nước: ${w.name}</b><br>Khoảng cách theo tuyến: <b>${Math.round(w.dist)}m</b>${w.effectiveness < 1 ? '<br><span style="color:#dc2626;">⚠️ Trụ nước bị báo hỏng (giảm hiệu suất)</span>' : ''}${w.isFallback ? '<br><i>(Đường ước lượng do tách mạng lưới)</i>' : ''}`)
+                      .addTo(routeOverlayGroup);
+                });
+            }
+
+            // 3. Tuyến tới bình chữa cháy gần nhất / đã sử dụng
+            if (ur.extinguishers && ur.extinguishers.length > 0) {
+                ur.extinguishers.forEach((ex, idx) => {
+                    if (!ex.path || ex.path.length < 2) return;
+                    const isPrimary = idx === 0;
+                    L.polyline(ex.path, {
+                        color: isPrimary ? '#d97706' : '#fbbf24',
+                        weight: isPrimary ? 4 : 2.5,
+                        opacity: isPrimary ? 0.92 : 0.7,
+                        dashArray: ex.isFallback ? '5, 7' : (isPrimary ? null : '5, 5')
+                    }).bindPopup(`<b>🧯 Tuyến tới bình PCCC: ${ex.name}</b><br>Khoảng cách theo tuyến: <b>${Math.round(ex.dist)}m</b>`)
+                      .addTo(routeOverlayGroup);
+                });
+            }
+
+            // 4. Tuyến tới trạm cứu hỏa gần nhất
+            if (ur.fireStation && ur.fireStation.path && ur.fireStation.path.length >= 2) {
+                L.polyline(ur.fireStation.path, {
+                    color: '#dc2626',
+                    weight: 4.5,
+                    opacity: 0.88,
+                    dashArray: ur.fireStation.isFallback ? '6, 8' : null
+                }).bindPopup(`<b>🚒 Tuyến tới Trạm cứu hỏa: ${ur.fireStation.name}</b><br>Khoảng cách theo tuyến: <b>${(ur.fireStation.dist / 1000).toFixed(2)} km</b>${ur.fireStation.isFallback ? '<br><i>(Ước lượng do ngoài phạm vi mạng lưới)</i>' : ''}`)
+                  .addTo(routeOverlayGroup);
+            }
+
+            // 5. Tuyến tới bệnh viện gần nhất
+            if (ur.hospital && ur.hospital.path && ur.hospital.path.length >= 2) {
+                L.polyline(ur.hospital.path, {
+                    color: '#16a34a',
+                    weight: 3.5,
+                    opacity: 0.85,
+                    dashArray: ur.hospital.isFallback ? '6, 8' : '8, 5'
+                }).bindPopup(`<b>🏥 Tuyến tới Bệnh viện: ${ur.hospital.name}</b><br>Khoảng cách theo tuyến: <b>${(ur.hospital.dist / 1000).toFixed(2)} km</b>${ur.hospital.isFallback ? '<br><i>(Ước lượng do ngoài phạm vi mạng lưới)</i>' : ''}`)
+                  .addTo(routeOverlayGroup);
+            }
+        }
+
+        function renderGeoJsonRoadNetwork(geojson) {
+            geoJsonRoadLayerGroup.clearLayers();
+            if (!geojson) return;
+            L.geoJSON(geojson, {
+                renderer: geoJsonCanvasRenderer,
+                style: function(feature) {
+                    const hw = feature.properties && feature.properties.highway;
+                    if (hw === 'trunk' || hw === 'primary' || hw === 'secondary') {
+                        return { color: '#475569', weight: 2.5, opacity: 0.45 };
+                    }
+                    if (hw === 'tertiary' || hw === 'residential') {
+                        return { color: '#64748b', weight: 1.8, opacity: 0.4 };
+                    }
+                    return { color: '#94a3b8', weight: 1.2, opacity: 0.35 };
+                }
+            }).addTo(geoJsonRoadLayerGroup);
+        }
+
+        function loadGeoJsonRoadNetwork() {
+            fetch('./mang_luoi_giao_thong_phuong_Lang.geojson')
+                .then(res => {
+                    if (!res.ok) throw new Error('GeoJSON not available');
+                    return res.json();
+                })
+                .then(geojson => {
+                    window.geoJsonFeatures = geojson.features || [];
+                    renderGeoJsonRoadNetwork(geojson);
+                    rebuildRoadNetworkCache();
+                    if (typeof isHeatmapActive !== 'undefined' && isHeatmapActive) {
+                        renderSafetyHeatmap();
+                    }
+                })
+                .catch(err => {
+                    console.warn('Không nạp được GeoJSON mạng lưới giao thông:', err);
+                });
         }
 
         function isPointInPolygon(p, vertices) {
@@ -1395,18 +2671,20 @@
             calculateSafetyScore(center.lat, center.lng, false);
         }
 
-        function calculateSafetyScore(targetLat, targetLng, isInternalReturn = false) {
+        function computeSafetyScoreDetails(targetLat, targetLng, includePaths = false) {
+            if (!window.roadNetworkCache) rebuildRoadNetworkCache();
+            const cache = window.roadNetworkCache;
             const points = isFirebaseConnected ? (window.cachedPoints || []) : getFromLocalStorage('points');
             const regions = isFirebaseConnected ? (window.cachedRegions || []) : getFromLocalStorage('regions');
-            const roads = isFirebaseConnected ? (window.cachedRoads || []) : getFromLocalStorage('roads');
             const ppgis = isFirebaseConnected ? (window.cachedPPGIS || []) : getFromLocalStorage('ppgis');
+            const targetPt = { lat: targetLat, lng: targetLng };
 
             // --- 0. MẶT NƯỚC SÔNG/HỒ/AO: 100 ĐIỂM TUYỆT ĐỐI ---
             const waterSurfaces = regions.filter(r => r.category === 'water_surface');
             let isDirectlyOnWater = false;
             for (let ws of waterSurfaces) {
                 if (ws.vertices && ws.vertices.length >= 3) {
-                    if (isPointInPolygon({lat: targetLat, lng: targetLng}, ws.vertices)) {
+                    if (isPointInPolygon(targetPt, ws.vertices)) {
                         isDirectlyOnWater = true;
                         break;
                     }
@@ -1414,160 +2692,453 @@
             }
 
             if (isDirectlyOnWater) {
-                if (isInternalReturn) return 100;
-                document.getElementById('scoreValueDisplay').innerText = "100/100";
-                const badgeEl = document.getElementById('scoreBadgeDisplay');
-                badgeEl.innerText = "🟢 MẶT NƯỚC SÔNG/HỒ (AN TOÀN TUYỆT ĐỐI)";
-                badgeEl.style.backgroundColor = "#10b981";
-                document.getElementById('scoreBreakdownContainer').innerHTML = `
-                    <div class="score-detail-item">
-                        <span>🌊 Vị trí thuộc bề mặt nước (Sông/Hồ/Ao)</span>
-                        <b style="color: #10b981;">100đ (Không thể cháy)</b>
-                    </div>`;
-                openModal('scoreResultModal');
-                return 100;
+                return {
+                    isWaterSurface: true,
+                    finalScore: 100,
+                    rawScore: 100,
+                    penaltyFactor: 1.0,
+                    levelText: "🟢 MẶT NƯỚC SÔNG/HỒ (AN TOÀN TUYỆT ĐỐI)",
+                    levelColor: "#10b981",
+                    usedRoutes: null
+                };
             }
 
-            // --- 1. BÌNH CHỮA CHÁY CÔNG CỘNG & TỔ LIÊN GIA: CỘNG DỒN MẬT ĐỘ GAUSS (TRỌNG SỐ 20%) ---
-            let densityExtinguisherSum = 0;
-            const sigmaExt = 35.0; // Bán kính lan tỏa quầng đệm
-            const extPoints = points.filter(p => p.category === 'pccc_station');
-            const ppgisExt = ppgis.filter(p => p.category === 'extinguisher');
-            const allExts = [...extPoints, ...ppgisExt];
+            // Phân loại 4 nhóm PPGIS
+            const ppgisObstacles = ppgis.filter(p => p.category === 'obstacle');
+            const ppgisElectrics = ppgis.filter(p => p.category === 'electric_hazard');
+            const ppgisDamagedHydrants = ppgis.filter(p => p.category === 'damaged_hydrant');
+            const ppgisExtinguishers = ppgis.filter(p => p.category === 'extinguisher');
 
-            let minDistExtinguisher = 99999;
-            allExts.forEach(ext => {
-                const dist = map.distance([targetLat, targetLng], [ext.lat, ext.lng]);
-                if (dist < minDistExtinguisher) minDistExtinguisher = dist;
-                if (dist <= 120) {
-                    const gVal = 100 * Math.exp(- (dist * dist) / (2 * sigmaExt * sigmaExt));
-                    densityExtinguisherSum += gVal;
-                }
-            });
-            let scoreExtinguisher = Math.min(100, Math.round(densityExtinguisherSum));
+            const hasGraph = cache && cache.edges && cache.edges.length > 0;
+            const targetDijkstra = (includePaths && hasGraph) ? runTargetNetworkDijkstra(targetLat, targetLng, cache) : null;
+            const fastAnchor = (!includePaths && hasGraph && cache.snapToNet) ? cache.snapToNet(targetLat, targetLng, 999999) : null;
 
-            // --- 2. NGUỒN NƯỚC PCCC: CỘNG DỒN MẬT ĐỘ GAUSS (TRỌNG SỐ 25%) ---
-            let densityWaterSum = 0;
-            const sigmaWater = 80.0;
-            const waterPoints = points.filter(p => p.category === 'water_point');
-            let minDistWater = 99999;
-
-            waterPoints.forEach(wp => {
-                const dist = map.distance([targetLat, targetLng], [wp.lat, wp.lng]);
-                if (dist < minDistWater) minDistWater = dist;
-                if (dist <= 400) {
-                    densityWaterSum += 100 * Math.exp(- (dist * dist) / (2 * sigmaWater * sigmaWater));
-                }
-            });
-
-            waterSurfaces.forEach(ws => {
-                if (ws.vertices && ws.vertices.length >= 3) {
-                    const edgeDist = getMinDistanceToPolygon(targetLat, targetLng, ws.vertices);
-                    if (edgeDist < minDistWater) minDistWater = edgeDist;
-                    if (edgeDist <= 400) {
-                        densityWaterSum += 100 * Math.exp(- (edgeDist * edgeDist) / (2 * sigmaWater * sigmaWater));
+            function fastDistMapFromNodeLists(nodeLists, totalCount) {
+                if (!fastAnchor) return null;
+                const res = new Float64Array(totalCount).fill(999999);
+                const listU = nodeLists[fastAnchor.edge.u];
+                if (listU) {
+                    for (let i = 0; i < listU.length; i++) {
+                        const d = fastAnchor.distToU + listU[i].dist;
+                        if (d < res[listU[i].idx]) res[listU[i].idx] = d;
                     }
                 }
-            });
-            let scoreWater = Math.min(100, Math.round(densityWaterSum));
+                const listV = nodeLists[fastAnchor.edge.v];
+                if (listV) {
+                    for (let i = 0; i < listV.length; i++) {
+                        const d = fastAnchor.distToV + listV[i].dist;
+                        if (d < res[listV[i].idx]) res[listV[i].idx] = d;
+                    }
+                }
+                return res;
+            }
 
-            // --- 3. KHẢ NĂNG TIẾP CẬN NGÕ & BÙ ĐẮP AN TOÀN THEO BÁN KÍNH 50M (TRỌNG SỐ 30%) ---
-            let minAlleyWidth = 5.0;
-            let isNearAlley = false;
-            let minDistRoadMeters = 99999;
+            // --- 1. BÌNH CHỮA CHÁY CÔNG CỘNG & PPGIS TỔ LIÊN GIA (KHOẢNG CÁCH THEO TUYẾN ĐƯỜNG, TRỌNG SỐ 20%) ---
+            const sigmaExt = 35.0;
+            let densityStationExt = 0;
+            let densityPPGISExt = 0;
+            let minDistExtinguisher = 99999;
+            let activeStationExtCount = 0;
+            let activePPGISExtCount = 0;
+            let nearBufferPPGISExtCount = 0;
+            const usedExtRoutes = [];
 
-            if (roads.length > 0) {
-                roads.forEach(rd => {
-                    if (rd.path && rd.path.length >= 2) {
-                        const dist = getMinDistanceToRoad(targetLat, targetLng, rd.path);
-                        if (dist < minDistRoadMeters) {
-                            minDistRoadMeters = dist;
-                            if (dist <= 50) { // Bán kính ảnh hưởng 50m từ tuyến ngõ
-                                minAlleyWidth = rd.width || 4.0;
-                                isNearAlley = true;
+            if (hasGraph) {
+                const extSources = cache.extSources || [];
+                const fastExtDists = (!includePaths) ? fastDistMapFromNodeLists(cache.nodeExtList, extSources.length) : null;
+
+                for (let i = 0; i < extSources.length; i++) {
+                    const ex = extSources[i];
+                    let dist = 999999;
+                    let path = null;
+                    let isFallback = false;
+
+                    if (includePaths && targetDijkstra) {
+                        const r = targetDijkstra.measureAndBuildPath(ex.snap, ex.lat, ex.lng, true);
+                        dist = r.dist;
+                        path = r.path;
+                        if (dist >= 999990) {
+                            dist = metersBetween(targetPt, ex);
+                            path = [[targetLat, targetLng], [ex.lat, ex.lng]];
+                            isFallback = true;
+                        }
+                    } else if (fastAnchor) {
+                        if (ex.snap.edge.id === fastAnchor.edge.id) {
+                            dist = fastAnchor.snapDist + Math.abs(fastAnchor.proj.t - ex.snap.proj.t) * fastAnchor.edge.lengthMeters + ex.snap.snapDist;
+                        } else {
+                            dist = fastExtDists ? fastExtDists[i] : 999999;
+                        }
+                    }
+
+                    if (dist < minDistExtinguisher) minDistExtinguisher = dist;
+                    if (ex.sourceType === 'ppgis' && dist <= 30) nearBufferPPGISExtCount++;
+                    if (dist <= 120) {
+                        const gVal = 100 * Math.exp(-(dist * dist) / (2 * sigmaExt * sigmaExt));
+                        if (ex.sourceType === 'ppgis') {
+                            activePPGISExtCount++;
+                            densityPPGISExt += gVal;
+                        } else {
+                            activeStationExtCount++;
+                            densityStationExt += gVal;
+                        }
+                    }
+                    if (includePaths && (dist <= 120 || dist < 999990)) {
+                        usedExtRoutes.push({ name: ex.name, dist, path, isFallback, inRange: dist <= 120 });
+                    }
+                }
+            } else {
+                const extPoints = points.filter(p => p.category === 'pccc_station');
+                extPoints.forEach(ext => {
+                    const dist = metersBetween(targetPt, ext);
+                    if (dist < minDistExtinguisher) minDistExtinguisher = dist;
+                    if (dist <= 120) {
+                        activeStationExtCount++;
+                        densityStationExt += 100 * Math.exp(-(dist * dist) / (2 * sigmaExt * sigmaExt));
+                    }
+                    if (includePaths) usedExtRoutes.push({ name: ext.name || 'Bình PCCC', dist, path: [[targetLat, targetLng], [ext.lat, ext.lng]], isFallback: true, inRange: dist <= 120 });
+                });
+                ppgisExtinguishers.forEach(ext => {
+                    const dist = metersBetween(targetPt, ext);
+                    if (dist < minDistExtinguisher) minDistExtinguisher = dist;
+                    if (dist <= 30) nearBufferPPGISExtCount++;
+                    if (dist <= 120) {
+                        activePPGISExtCount++;
+                        densityPPGISExt += 100 * Math.exp(-(dist * dist) / (2 * sigmaExt * sigmaExt));
+                    }
+                    if (includePaths) usedExtRoutes.push({ name: ext.title || 'Bình PPGIS', dist, path: [[targetLat, targetLng], [ext.lat, ext.lng]], isFallback: true, inRange: dist <= 120 });
+                });
+            }
+
+            usedExtRoutes.sort((a, b) => a.dist - b.dist);
+            const drawnExtRoutes = usedExtRoutes.filter((r, idx) => r.inRange || idx === 0);
+            const rawDensityExt = densityStationExt + densityPPGISExt;
+            const scoreExtinguisher = Math.min(100, Math.round(rawDensityExt));
+
+            // --- 2. NGUỒN NƯỚC PCCC THEO TUYẾN ĐƯỜNG & TRỤ HỎNG PPGIS (TRỌNG SỐ 25%) ---
+            let densityWaterSum = 0;
+            const sigmaWater = 80.0;
+            let minDistWater = 99999;
+            let degradedHydrantCount = 0;
+            const usedWaterRoutes = [];
+
+            if (hasGraph) {
+                const waterSources = cache.waterSources || [];
+                const fastWaterDists = (!includePaths) ? fastDistMapFromNodeLists(cache.nodeWaterList, waterSources.length) : null;
+
+                for (let i = 0; i < waterSources.length; i++) {
+                    const ws = waterSources[i];
+                    let dist = 999999;
+                    let bestPath = null;
+                    let isFallback = false;
+
+                    if (includePaths && targetDijkstra) {
+                        for (let a = 0; a < ws.anchors.length; a++) {
+                            const anc = ws.anchors[a];
+                            const endLat = anc.targetLat || ws.lat;
+                            const endLng = anc.targetLng || ws.lng;
+                            const r = targetDijkstra.measureAndBuildPath(anc, endLat, endLng, true);
+                            if (r.dist < dist) {
+                                dist = r.dist;
+                                bestPath = r.path;
                             }
+                        }
+                        if (dist >= 999990) {
+                            dist = metersBetween(targetPt, ws);
+                            bestPath = [[targetLat, targetLng], [ws.lat, ws.lng]];
+                            isFallback = true;
+                        }
+                    } else if (fastAnchor) {
+                        let sameEdgeBest = 999999;
+                        for (let a = 0; a < ws.anchors.length; a++) {
+                            const anc = ws.anchors[a];
+                            if (anc.edge.id === fastAnchor.edge.id) {
+                                const sd = fastAnchor.snapDist + Math.abs(fastAnchor.proj.t - anc.proj.t) * fastAnchor.edge.lengthMeters + anc.snapDist;
+                                if (sd < sameEdgeBest) sameEdgeBest = sd;
+                            }
+                        }
+                        const netD = fastWaterDists ? fastWaterDists[i] : 999999;
+                        dist = Math.min(sameEdgeBest, netD);
+                    }
+
+                    if (dist < minDistWater) minDistWater = dist;
+                    if (dist <= 400) {
+                        if (ws.effectiveness < 1) degradedHydrantCount++;
+                        densityWaterSum += ws.effectiveness * 100 * Math.exp(-(dist * dist) / (2 * sigmaWater * sigmaWater));
+                    }
+                    if (includePaths && (dist <= 400 || dist < 999990)) {
+                        usedWaterRoutes.push({
+                            name: ws.name,
+                            dist,
+                            path: bestPath,
+                            effectiveness: ws.effectiveness,
+                            isFallback,
+                            inRange: dist <= 400
+                        });
+                    }
+                }
+            } else {
+                const waterPoints = points.filter(p => p.category === 'water_point');
+                waterPoints.forEach(wp => {
+                    const dist = metersBetween(targetPt, wp);
+                    if (dist < minDistWater) minDistWater = dist;
+                    let eff = 1.0;
+                    for (let dh of ppgisDamagedHydrants) {
+                        if (metersBetween(wp, dh) <= 20) { eff = 0.25; break; }
+                    }
+                    if (dist <= 400) {
+                        if (eff < 1) degradedHydrantCount++;
+                        densityWaterSum += eff * 100 * Math.exp(-(dist * dist) / (2 * sigmaWater * sigmaWater));
+                    }
+                    if (includePaths) usedWaterRoutes.push({ name: wp.name || 'Điểm cấp nước', dist, path: [[targetLat, targetLng], [wp.lat, wp.lng]], effectiveness: eff, isFallback: true, inRange: dist <= 400 });
+                });
+                waterSurfaces.forEach(ws => {
+                    if (ws.vertices && ws.vertices.length >= 3) {
+                        const edgeDist = getMinDistanceToPolygon(targetLat, targetLng, ws.vertices);
+                        if (edgeDist < minDistWater) minDistWater = edgeDist;
+                        if (edgeDist <= 400) {
+                            densityWaterSum += 100 * Math.exp(-(edgeDist * edgeDist) / (2 * sigmaWater * sigmaWater));
                         }
                     }
                 });
             }
 
-            let baseRoadScore = 50; // Mặc định vùng chưa khảo sát giao thông đạt 50đ (nguy cơ trung bình)
-            if (isNearAlley) {
-                if (minAlleyWidth < 2.0) baseRoadScore = 15;
-                else if (minAlleyWidth < 3.5) baseRoadScore = 45;
-                else if (minAlleyWidth < 5.0) baseRoadScore = 80;
-                else baseRoadScore = 100;
+            usedWaterRoutes.sort((a, b) => a.dist - b.dist);
+            const drawnWaterRoutes = usedWaterRoutes.filter((r, idx) => r.inRange || idx === 0);
+            const scoreWater = Math.min(100, Math.round(densityWaterSum));
+
+            // --- 3. KHẢ NĂNG TIẾP CẬN MẠNG LƯỚI NGÕ & ĐỘ SÂU RẢI VÒI (TRỌNG SỐ 30%) ---
+            const roadAccess = analyzeRoadNetworkAccess(targetLat, targetLng);
+            let widthBaseScore = 50;
+            let depthFactor = 1.0;
+            let baseRoadScore = 50;
+
+            if (roadAccess.isNearAlley) {
+                const bw = roadAccess.bottleneckWidth;
+                if (bw < 2.0) widthBaseScore = 15;
+                else if (bw < 3.5) widthBaseScore = 45;
+                else if (bw < 5.0) widthBaseScore = 80;
+                else widthBaseScore = 100;
+
+                if (bw < 3.5) {
+                    const excessDepth = Math.max(0, roadAccess.totalHoseDist - 20);
+                    depthFactor = 1.0 - 0.40 * Math.min(1, excessDepth / 180);
+                    baseRoadScore = Math.max(5, Math.round(widthBaseScore * depthFactor));
+                } else {
+                    const offRoadExcess = Math.max(0, roadAccess.distToRoad - 25);
+                    depthFactor = 1.0 - 0.15 * Math.min(1, offRoadExcess / 25);
+                    baseRoadScore = Math.max(5, Math.round(widthBaseScore * depthFactor));
+                }
             }
 
-            // Cơ chế Bù đắp an toàn cho ngõ hẹp nếu xung quanh có cụm PCCC tại chỗ
             let scoreRoad = baseRoadScore;
-            if (isNearAlley && minAlleyWidth < 3.5) {
-                const compensation = (100 - baseRoadScore) * (scoreExtinguisher / 100.0) * 0.70;
-                scoreRoad = Math.min(100, Math.round(baseRoadScore + compensation));
+            let roadCompensationPts = 0;
+            if (roadAccess.isNearAlley && roadAccess.bottleneckWidth < 3.5) {
+                roadCompensationPts = Math.round((100 - baseRoadScore) * (scoreExtinguisher / 100.0) * 0.70);
+                scoreRoad = Math.min(100, baseRoadScore + roadCompensationPts);
             }
 
-            // --- 4. TRẠM CỨU HỎA CHUYÊN DỤNG (TRỌNG SỐ 20%) ---
+            let alleyApproachRoute = null;
+            if (includePaths && targetDijkstra && roadAccess.isNearAlley && !roadAccess.truckReachable) {
+                alleyApproachRoute = targetDijkstra.findNearestTruckPath();
+            }
+
+            // --- 4. TRẠM CỨU HỎA CHUYÊN DỤNG THEO TUYẾN ĐƯỜNG (TRỌNG SỐ 20%) ---
             const fireStations = points.filter(p => p.category === 'fire_station');
             let minDistFireStation = 3.2;
             let hasRealFireStationData = false;
+            let usedFireRoute = null;
+
             if (fireStations.length > 0) {
                 hasRealFireStationData = true;
-                let minDist = 999;
-                fireStations.forEach(st => {
-                    const d = (map.distance([targetLat, targetLng], [st.lat, st.lng]) / 1000) * 1.35;
-                    if (d < minDist) minDist = d;
-                });
-                minDistFireStation = minDist;
+                if (hasGraph && (cache.fireAnchors || []).length > 0) {
+                    if (includePaths && targetDijkstra) {
+                        let bestDistM = 999999;
+                        cache.fireAnchors.forEach(fa => {
+                            const r = targetDijkstra.measureAndBuildPath(fa.snap, fa.lat, fa.lng, true);
+                            if (r.dist < bestDistM) {
+                                bestDistM = r.dist;
+                                usedFireRoute = { name: fa.name, dist: r.dist, path: r.path, isFallback: false };
+                            }
+                        });
+                        if (bestDistM >= 999990) {
+                            let minFb = 999999;
+                            fireStations.forEach(st => {
+                                const d = metersBetween(targetPt, st) * 1.35;
+                                if (d < minFb) {
+                                    minFb = d;
+                                    usedFireRoute = { name: st.name || 'Trạm cứu hỏa', dist: d, path: [[targetLat, targetLng], [st.lat, st.lng]], isFallback: true };
+                                }
+                            });
+                            bestDistM = minFb;
+                        }
+                        minDistFireStation = bestDistM / 1000;
+                    } else if (fastAnchor) {
+                        let bestDistM = Math.min(
+                            fastAnchor.distToU + cache.nodeFireDist[fastAnchor.edge.u],
+                            fastAnchor.distToV + cache.nodeFireDist[fastAnchor.edge.v]
+                        );
+                        cache.fireAnchors.forEach(fa => {
+                            if (fa.snap.edge.id === fastAnchor.edge.id) {
+                                const sd = fastAnchor.snapDist + Math.abs(fastAnchor.proj.t - fa.snap.proj.t) * fastAnchor.edge.lengthMeters + fa.snap.snapDist;
+                                if (sd < bestDistM) bestDistM = sd;
+                            }
+                        });
+                        if (bestDistM >= 999990) {
+                            let minFb = 999999;
+                            fireStations.forEach(st => {
+                                const d = metersBetween(targetPt, st) * 1.35;
+                                if (d < minFb) minFb = d;
+                            });
+                            bestDistM = minFb;
+                        }
+                        minDistFireStation = bestDistM / 1000;
+                    }
+                } else {
+                    let minDist = 999;
+                    fireStations.forEach(st => {
+                        const d = (metersBetween(targetPt, st) / 1000) * 1.35;
+                        if (d < minDist) {
+                            minDist = d;
+                            if (includePaths) usedFireRoute = { name: st.name || 'Trạm cứu hỏa', dist: d * 1000, path: [[targetLat, targetLng], [st.lat, st.lng]], isFallback: true };
+                        }
+                    });
+                    minDistFireStation = minDist;
+                }
             }
+
             let scoreFireStation = 10;
             if (minDistFireStation <= 1.5) scoreFireStation = 100;
             else if (minDistFireStation <= 3.0) scoreFireStation = 75;
             else if (minDistFireStation <= 5.0) scoreFireStation = 40;
 
-            // --- 5. BỆNH VIỆN / CƠ SỞ Y TẾ (TRỌNG SỐ 5%) ---
+            // --- 5. BỆNH VIỆN / CƠ SỞ Y TẾ THEO TUYẾN ĐƯỜNG (TRỌNG SỐ 5%) ---
             const hospitals = points.filter(p => p.category === 'hospital');
             let minDistHospital = 3.5;
+            let hasRealHospitalData = false;
+            let usedHospitalRoute = null;
+
             if (hospitals.length > 0) {
-                let minDist = 999;
-                hospitals.forEach(hp => {
-                    const d = (map.distance([targetLat, targetLng], [hp.lat, hp.lng]) / 1000) * 1.35;
-                    if (d < minDist) minDist = d;
-                });
-                minDistHospital = minDist;
+                hasRealHospitalData = true;
+                if (hasGraph && (cache.hospitalAnchors || []).length > 0) {
+                    if (includePaths && targetDijkstra) {
+                        let bestDistM = 999999;
+                        cache.hospitalAnchors.forEach(ha => {
+                            const r = targetDijkstra.measureAndBuildPath(ha.snap, ha.lat, ha.lng, true);
+                            if (r.dist < bestDistM) {
+                                bestDistM = r.dist;
+                                usedHospitalRoute = { name: ha.name, dist: r.dist, path: r.path, isFallback: false };
+                            }
+                        });
+                        if (bestDistM >= 999990) {
+                            let minFb = 999999;
+                            hospitals.forEach(hp => {
+                                const d = metersBetween(targetPt, hp) * 1.35;
+                                if (d < minFb) {
+                                    minFb = d;
+                                    usedHospitalRoute = { name: hp.name || 'Bệnh viện', dist: d, path: [[targetLat, targetLng], [hp.lat, hp.lng]], isFallback: true };
+                                }
+                            });
+                            bestDistM = minFb;
+                        }
+                        minDistHospital = bestDistM / 1000;
+                    } else if (fastAnchor) {
+                        let bestDistM = Math.min(
+                            fastAnchor.distToU + cache.nodeHospitalDist[fastAnchor.edge.u],
+                            fastAnchor.distToV + cache.nodeHospitalDist[fastAnchor.edge.v]
+                        );
+                        cache.hospitalAnchors.forEach(ha => {
+                            if (ha.snap.edge.id === fastAnchor.edge.id) {
+                                const sd = fastAnchor.snapDist + Math.abs(fastAnchor.proj.t - ha.snap.proj.t) * fastAnchor.edge.lengthMeters + ha.snap.snapDist;
+                                if (sd < bestDistM) bestDistM = sd;
+                            }
+                        });
+                        if (bestDistM >= 999990) {
+                            let minFb = 999999;
+                            hospitals.forEach(hp => {
+                                const d = metersBetween(targetPt, hp) * 1.35;
+                                if (d < minFb) minFb = d;
+                            });
+                            bestDistM = minFb;
+                        }
+                        minDistHospital = bestDistM / 1000;
+                    }
+                } else {
+                    let minDist = 999;
+                    hospitals.forEach(hp => {
+                        const d = (metersBetween(targetPt, hp) / 1000) * 1.35;
+                        if (d < minDist) {
+                            minDist = d;
+                            if (includePaths) usedHospitalRoute = { name: hp.name || 'Bệnh viện', dist: d * 1000, path: [[targetLat, targetLng], [hp.lat, hp.lng]], isFallback: true };
+                        }
+                    });
+                    minDistHospital = minDist;
+                }
             }
+
             let scoreHospital = 30;
             if (minDistHospital <= 3.0) scoreHospital = 100;
             else if (minDistHospital <= 6.0) scoreHospital = 70;
 
-            // --- 6. HỆ SỐ PHẠT NGUY CƠ PHÂN LOẠI & TÍCH LŨY MULTI-OBSTACLE PPGIS ---
-            let penaltyFactor = 1.0;
-            let penaltyNotes = [];
+            // --- 6. TÍCH HỢP ĐẦY ĐỦ 4 LOẠI PPGIS ---
+            let obstacleFactor = 1.0;
+            let electricFactor = 1.0;
+            let hydrantFactor = 1.0;
+            let narrowNoExtFactor = 1.0;
 
-            // Phạt phân loại theo đúng bán kính Buffer thực địa từng loại vật cản PPGIS
-            ppgis.forEach(p => {
-                const dist = map.distance([targetLat, targetLng], [p.lat, p.lng]);
-                if (p.category === 'electric_hazard' && dist <= 25) {
-                    penaltyFactor *= 0.65; // Giảm 35% điểm
-                    penaltyNotes.push(`⚡ Dây điện/trạm điện sà thấp trong 25m [-35%]`);
-                } else if (p.category === 'obstacle' && dist <= 40) {
-                    penaltyFactor *= 0.75; // Giảm 25% điểm
-                    penaltyNotes.push(`🚫 Vật cản/bít lối ngõ trong 40m [-25%]`);
-                } else if (p.category === 'damaged_hydrant' && dist <= 30) {
-                    penaltyFactor *= 0.80; // Giảm 20% điểm
-                    penaltyNotes.push(`💧 Trụ/họng nước bị hỏng trong 30m [-20%]`);
+            const penaltyNotes = [];
+            const bonusNotes = [];
+
+            ppgisElectrics.forEach(p => {
+                const dist = metersBetween(targetPt, p);
+                if (dist <= 25) {
+                    const ratio = dist / 25;
+                    const mult = 0.65 + 0.17 * ratio;
+                    electricFactor *= mult;
+                    const pct = Math.round((1 - mult) * 100);
+                    penaltyNotes.push(`⚡ Lưới điện/trạm biến áp nguy hiểm cách ${Math.round(dist)}m [-${pct}%]`);
                 }
             });
+            electricFactor = Math.max(0.50, electricFactor);
 
-            if (isNearAlley && minAlleyWidth < 2.0 && scoreExtinguisher < 40) {
-                penaltyFactor *= 0.85;
-                penaltyNotes.push("🔴 Phạt ngõ hẹp <2m thiếu bình PCCC tại chỗ [-15%]");
+            ppgisObstacles.forEach(p => {
+                const dist = metersBetween(targetPt, p);
+                if (dist <= 40) {
+                    const ratio = dist / 40;
+                    const mult = 0.75 + 0.13 * ratio;
+                    obstacleFactor *= mult;
+                    const pct = Math.round((1 - mult) * 100);
+                    penaltyNotes.push(`🚫 Vật cản ngõ hẹp "${p.title || 'Bít lối'}" cách ${Math.round(dist)}m [-${pct}%]`);
+                }
+            });
+            obstacleFactor = Math.max(0.55, obstacleFactor);
+
+            ppgisDamagedHydrants.forEach(p => {
+                const dist = metersBetween(targetPt, p);
+                if (dist <= 30) {
+                    const ratio = dist / 30;
+                    const mult = 0.80 + 0.10 * ratio;
+                    hydrantFactor *= mult;
+                    const pct = Math.round((1 - mult) * 100);
+                    penaltyNotes.push(`💧 Trụ/họng nước hỏng cách ${Math.round(dist)}m [-${pct}%]`);
+                }
+            });
+            hydrantFactor = Math.max(0.65, hydrantFactor);
+
+            if (roadAccess.isNearAlley && roadAccess.bottleneckWidth < 2.0 && scoreExtinguisher < 40) {
+                narrowNoExtFactor = 0.85;
+                penaltyNotes.push("🔴 Ngõ/cổ chai hẹp < 2.0m thiếu bình PCCC tại chỗ [-15%]");
             }
 
-            // TỔNG ĐIỂM AHP CHUẨN: Road 30% + Water 25% + FireStation 20% + Extinguisher 20% + Hospital 5%
-            let rawScore = (scoreRoad * 0.30) + (scoreWater * 0.25) + (scoreFireStation * 0.20) + (scoreExtinguisher * 0.20) + (scoreHospital * 0.05);
-            let finalScore = Math.min(100, Math.max(0, Math.round(rawScore * penaltyFactor)));
+            if (activePPGISExtCount > 0) {
+                bonusNotes.push(`🧯 ${activePPGISExtCount} điểm bình PCCC cộng đồng (PPGIS) trong 120m (+${Math.min(100, Math.round(densityPPGISExt))}đ mật độ Gauss)`);
+            }
+            if (roadCompensationPts > 0) {
+                bonusNotes.push(`🛡️ Bù đắp ngõ hẹp nhờ cụm PCCC tại chỗ (+${roadCompensationPts}đ tiêu chí tiếp cận ngõ)`);
+            }
 
-            if (isInternalReturn) return finalScore;
+            const penaltyFactor = Math.max(0.25, obstacleFactor * electricFactor * hydrantFactor * narrowNoExtFactor);
+            const rawScore = (scoreRoad * 0.30) + (scoreWater * 0.25) + (scoreFireStation * 0.20) + (scoreExtinguisher * 0.20) + (scoreHospital * 0.05);
+            const finalScore = Math.min(100, Math.max(0, Math.round(rawScore * penaltyFactor)));
 
             let levelText = "🟢 RẤT AN TOÀN (CẤP I)";
             let levelColor = "#10b981";
@@ -1582,41 +3153,112 @@
                 levelColor = "#2563eb";
             }
 
-            document.getElementById('scoreValueDisplay').innerText = finalScore + "/100";
+            return {
+                isWaterSurface: false,
+                finalScore,
+                rawScore,
+                penaltyFactor,
+                levelText,
+                levelColor,
+                roadAccess,
+                widthBaseScore,
+                depthFactor,
+                baseRoadScore,
+                roadCompensationPts,
+                scoreRoad,
+                scoreWater,
+                minDistWater,
+                degradedHydrantCount,
+                scoreFireStation,
+                minDistFireStation,
+                hasRealFireStationData,
+                scoreExtinguisher,
+                densityStationExt,
+                densityPPGISExt,
+                activeStationExtCount,
+                activePPGISExtCount,
+                nearBufferPPGISExtCount,
+                minDistExtinguisher,
+                scoreHospital,
+                minDistHospital,
+                hasRealHospitalData,
+                obstacleFactor,
+                electricFactor,
+                hydrantFactor,
+                narrowNoExtFactor,
+                penaltyNotes,
+                bonusNotes,
+                usedRoutes: includePaths ? {
+                    alleyApproach: alleyApproachRoute,
+                    waters: drawnWaterRoutes,
+                    extinguishers: drawnExtRoutes,
+                    fireStation: usedFireRoute,
+                    hospital: usedHospitalRoute
+                } : null
+            };
+        }
+
+        function calculateSafetyScore(targetLat, targetLng, isInternalReturn = false) {
+            const details = computeSafetyScoreDetails(targetLat, targetLng, !isInternalReturn);
+            if (isInternalReturn) return details.finalScore;
+
+            window.lastScoreDetails = details;
+            drawSafetyScoreRoutes(targetLat, targetLng, details);
+
+            if (details.isWaterSurface) {
+                document.getElementById('scoreValueDisplay').innerText = "100/100";
+                const badgeEl = document.getElementById('scoreBadgeDisplay');
+                badgeEl.innerText = details.levelText;
+                badgeEl.style.backgroundColor = details.levelColor;
+                document.getElementById('scoreBreakdownContainer').innerHTML = `
+                    <div class="score-detail-item">
+                        <span>🌊 Vị trí thuộc bề mặt nước (Sông/Hồ/Ao)</span>
+                        <b style="color: #10b981;">100đ (Không thể cháy)</b>
+                    </div>`;
+                openModal('scoreResultModal');
+                return 100;
+            }
+
+            document.getElementById('scoreValueDisplay').innerText = details.finalScore + "/100";
             const badgeEl = document.getElementById('scoreBadgeDisplay');
-            badgeEl.innerText = levelText;
-            badgeEl.style.backgroundColor = levelColor;
+            badgeEl.innerText = details.levelText;
+            badgeEl.style.backgroundColor = details.levelColor;
+
+            const ra = details.roadAccess;
+            const roadSummary = ra.isNearAlley
+                ? `Cổ chai ${ra.bottleneckWidth.toFixed(1)}m • Sâu ${Math.round(ra.totalHoseDist)}m`
+                : 'Chưa khảo sát';
 
             let breakdownHtml = `
                 <div class="score-detail-item">
-                    <span>🛣️ Độ rộng ngõ tiếp cận (${isNearAlley ? '~' + minAlleyWidth + 'm' : 'Chưa khảo sát'}) - 30%</span>
-                    <b style="color: #2563eb;">${scoreRoad}đ ${baseRoadScore !== scoreRoad ? '<span style="font-size:9px; color:#10b981;">(+bù đắp)</span>' : ''}</b>
+                    <span>🛣️ Tiếp cận mạng lưới ngõ (${roadSummary}) - 30%</span>
+                    <b style="color: #2563eb;">${details.scoreRoad}đ ${details.roadCompensationPts > 0 ? `<span style="font-size:9px; color:#10b981;">(+${details.roadCompensationPts}đ bù đắp)</span>` : ''}</b>
                 </div>
                 <div class="score-detail-item">
-                    <span>💧 Nguồn nước PCCC (~${minDistWater < 9999 ? Math.round(minDistWater) + 'm' : '>400m'}) - 25%</span>
-                    <b style="color: ${scoreWater > 0 ? '#2563eb' : '#ef4444'};">${scoreWater}đ</b>
+                    <span>💧 Nguồn nước theo tuyến (~${details.minDistWater < 9999 ? Math.round(details.minDistWater) + 'm' : '>400m'}) - 25%</span>
+                    <b style="color: ${details.scoreWater > 0 ? '#2563eb' : '#ef4444'};">${details.scoreWater}đ</b>
                 </div>
                 <div class="score-detail-item">
-                    <span>🚒 Trạm cứu hỏa (~${minDistFireStation.toFixed(1)}km) - 20%</span>
-                    <b style="color: #2563eb;">${scoreFireStation}đ ${!hasRealFireStationData ? '<span style="font-size:9px; color:#ef4444;">(Ước lượng)</span>' : ''}</b>
+                    <span>🚒 Trạm cứu hỏa theo tuyến (~${details.minDistFireStation.toFixed(2)}km) - 20%</span>
+                    <b style="color: #2563eb;">${details.scoreFireStation}đ ${!details.hasRealFireStationData ? '<span style="font-size:9px; color:#ef4444;">(Ước lượng)</span>' : ''}</b>
                 </div>
                 <div class="score-detail-item">
-                    <span>🧯 Bình PCCC công cộng & Tổ liên gia - 20%</span>
-                    <b style="color: ${scoreExtinguisher > 0 ? '#2563eb' : '#ef4444'};">${scoreExtinguisher}đ</b>
+                    <span>🧯 Bình PCCC theo tuyến (~${details.minDistExtinguisher < 9999 ? Math.round(details.minDistExtinguisher) + 'm' : '>120m'}) - 20%</span>
+                    <b style="color: ${details.scoreExtinguisher > 0 ? '#2563eb' : '#ef4444'};">${details.scoreExtinguisher}đ</b>
                 </div>
                 <div class="score-detail-item">
-                    <span>🏥 Bệnh viện gần nhất (~${minDistHospital.toFixed(1)}km) - 5%</span>
-                    <b style="color: #2563eb;">${scoreHospital}đ</b>
+                    <span>🏥 Bệnh viện theo tuyến (~${details.minDistHospital.toFixed(2)}km) - 5%</span>
+                    <b style="color: #2563eb;">${details.scoreHospital}đ</b>
                 </div>
             `;
 
-            if (penaltyNotes.length > 0) {
-                breakdownHtml += `<div style="padding:8px; border-radius:10px; background:#fff1f2; color:#be123c; font-size:10.5px; font-weight:700; margin-top:4px;">${penaltyNotes.join('<br>')}</div>`;
+            if (details.penaltyNotes.length > 0) {
+                breakdownHtml += `<div style="padding:8px; border-radius:10px; background:#fff1f2; color:#be123c; font-size:10.5px; font-weight:700; margin-top:4px;">${details.penaltyNotes.join('<br>')}</div>`;
             }
 
             document.getElementById('scoreBreakdownContainer').innerHTML = breakdownHtml;
             openModal('scoreResultModal');
-            return finalScore;
+            return details.finalScore;
         }
 
         // 9. MAP NHIỆT VÀ SLIDER OPACITY
@@ -1740,6 +3382,7 @@
             }
 
             const classInfo = classifyRoad(widthVal);
+            const snappedPath = snapNewRoadEndpointsToNetwork(roadPoints);
 
             const roadData = {
                 id: 'road_' + Date.now(),
@@ -1749,7 +3392,7 @@
                 categoryLabel: classInfo.label,
                 color: classInfo.color,
                 description: classInfo.desc,
-                path: roadPoints,
+                path: snappedPath,
                 createdAt: new Date().toISOString()
             };
 
@@ -1807,6 +3450,7 @@
                     renderRegions(window.cachedRegions);
                     renderRoads(window.cachedRoads);
                     renderPPGIS(window.cachedPPGIS);
+                    rebuildRoadNetworkCache();
 
                     if (isHeatmapActive) renderSafetyHeatmap();
                 });
@@ -1820,6 +3464,7 @@
                 renderRegions(window.cachedRegions);
                 renderRoads(window.cachedRoads);
                 renderPPGIS(window.cachedPPGIS);
+                rebuildRoadNetworkCache();
 
                 if (isHeatmapActive) renderSafetyHeatmap();
             }
@@ -2135,6 +3780,7 @@
         function closeModal(modalId) { document.getElementById(modalId).classList.remove('active'); }
 
         window.onload = function() {
+            loadGeoJsonRoadNetwork();
             loadAndRenderData();
         };
     </script>
