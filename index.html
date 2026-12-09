@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Bản đồ An toàn PCCC & Cứu hộ - Web Base Vi mô Phường Láng</title>
+    <title>Bản đồ PCCC Phường Láng</title>
     
     <!-- Thư viện CSS Leaflet -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -658,6 +658,144 @@
             50% { transform: scale(1.2); opacity: 1; }
             100% { transform: scale(0.9); opacity: 0.8; }
         }
+
+        /* NÚT TRÒN LAYER & BẢNG TÙY CHỌN HIỂN THỊ GÓC TRÊN BÊN PHẢI */
+        #map .leaflet-top.leaflet-right .leaflet-control-layers.custom-layers-control {
+            margin: 15px 15px 0 0;
+            padding: 0;
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 8px;
+        }
+
+        .layers-circle-btn {
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(255, 255, 255, 0.85);
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            color: #1e293b;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(15, 23, 42, 0.05);
+            transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+            padding: 0;
+        }
+
+        .layers-circle-btn:hover {
+            transform: translateY(-2px) scale(1.05);
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.24);
+            background: #ffffff;
+        }
+
+        .layers-circle-btn:active {
+            transform: scale(0.94);
+        }
+
+        .layers-circle-btn.active {
+            background: #eff6ff;
+            border: 2px solid #2563eb;
+            color: #2563eb;
+        }
+
+        #map .custom-layers-control.is-collapsed .leaflet-control-layers-list {
+            display: none;
+        }
+
+        #map .custom-layers-control:not(.is-collapsed) .leaflet-control-layers-list {
+            display: block;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-radius: 20px;
+            padding: 12px 14px;
+            width: 268px;
+            max-width: calc(100vw - 30px);
+            max-height: 62vh;
+            overflow-y: auto;
+            box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(255, 255, 255, 0.7) inset;
+            animation: layerPanelFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes layerPanelFadeIn {
+            from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .layers-panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 8px;
+            margin-bottom: 6px;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 11.5px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+
+        .layers-panel-close {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: none;
+            background: #f1f5f9;
+            color: #64748b;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s, color 0.15s;
+        }
+
+        .layers-panel-close:hover {
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+
+        #map .custom-layers-control .leaflet-control-layers-overlays {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        #map .custom-layers-control .leaflet-control-layers-overlays label {
+            margin: 0;
+            padding: 5px 6px;
+            border-radius: 9px;
+            cursor: pointer;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #1e293b;
+            transition: background 0.15s;
+        }
+
+        #map .custom-layers-control .leaflet-control-layers-overlays label:hover {
+            background: #f1f5f9;
+        }
+
+        #map .custom-layers-control .leaflet-control-layers-overlays label > span {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        #map .custom-layers-control .leaflet-control-layers-selector {
+            margin: 0;
+            top: 0;
+            accent-color: #2563eb;
+            cursor: pointer;
+        }
     </style>
 </head>
 <body>
@@ -978,7 +1116,62 @@
             "🧭 Tuyến đường kết nối PCCC": routeOverlayGroup,
             "🔥 Lớp Bản Đồ Nhiệt An Toàn PCCC": heatmapLayerGroup
         };
-        L.control.layers(null, overlayLayers, { position: 'topright', collapsed: false }).addTo(map);
+        const layersControl = L.control.layers(null, overlayLayers, { position: 'topright', collapsed: false }).addTo(map);
+
+        (function setupCollapsibleLayerControl() {
+            const lcContainer = layersControl.getContainer();
+            if (!lcContainer) return;
+
+            lcContainer.classList.add('custom-layers-control', 'is-collapsed');
+            L.DomEvent.disableClickPropagation(lcContainer);
+            L.DomEvent.disableScrollPropagation(lcContainer);
+
+            const toggleBtn = document.createElement('button');
+            toggleBtn.type = 'button';
+            toggleBtn.id = 'layersCircleToggleBtn';
+            toggleBtn.className = 'layers-circle-btn';
+            toggleBtn.title = 'Tùy chọn hiển thị lớp bản đồ';
+            toggleBtn.setAttribute('aria-label', 'Tùy chọn hiển thị lớp bản đồ');
+            toggleBtn.setAttribute('aria-expanded', 'false');
+            toggleBtn.innerHTML = `
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                    <polyline points="2 12 12 17 22 12"></polyline>
+                    <polyline points="2 17 12 22 22 17"></polyline>
+                </svg>
+            `;
+            lcContainer.insertBefore(toggleBtn, lcContainer.firstChild);
+
+            const listSection = lcContainer.querySelector('.leaflet-control-layers-list');
+            if (listSection) {
+                const header = document.createElement('div');
+                header.className = 'layers-panel-header';
+                header.innerHTML = `
+                    <span>🗂️ Tùy chọn hiển thị</span>
+                    <button type="button" class="layers-panel-close" title="Thu gọn">✕</button>
+                `;
+                listSection.insertBefore(header, listSection.firstChild);
+                const closeBtn = header.querySelector('.layers-panel-close');
+                if (closeBtn) {
+                    closeBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        setLayerPanelOpen(false);
+                    });
+                }
+            }
+
+            function setLayerPanelOpen(open) {
+                lcContainer.classList.toggle('is-collapsed', !open);
+                toggleBtn.classList.toggle('active', open);
+                toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+
+            toggleBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const isCollapsed = lcContainer.classList.contains('is-collapsed');
+                setLayerPanelOpen(isCollapsed);
+            });
+        })();
 
         // 3. FLY-TO TỌA ĐỘ
         function handleFlyToKeyPress(event) {
@@ -2436,27 +2629,88 @@
             }
 
             function buildPathFromNode(endNode, anchorSnap, endLat, endLng, truckMode) {
-                const nodeChain = [];
-                let curr = endNode;
-                let guard = 0;
                 if (truckMode) {
+                    const truckMid = [];
+                    const alleyMid = [];
+                    let curr = endNode;
+                    let guard = 0;
                     while (curr !== -1 && parentTruck[curr] !== -1 && guard < nCount) {
-                        nodeChain.push([cache.nodes[curr].lat, cache.nodes[curr].lng]);
+                        truckMid.push([cache.nodes[curr].lat, cache.nodes[curr].lng]);
                         curr = parentTruck[curr];
                         guard++;
                     }
+                    const handoffNode = curr;
+                    const handoffPt = handoffNode !== -1
+                        ? [cache.nodes[handoffNode].lat, cache.nodes[handoffNode].lng]
+                        : null;
+
                     guard = 0;
                     while (curr !== -1 && guard < nCount) {
-                        nodeChain.push([cache.nodes[curr].lat, cache.nodes[curr].lng]);
+                        alleyMid.push([cache.nodes[curr].lat, cache.nodes[curr].lng]);
                         curr = parentAlley[curr];
                         guard++;
                     }
-                } else {
-                    while (curr !== -1 && guard < nCount) {
-                        nodeChain.push([cache.nodes[curr].lat, cache.nodes[curr].lng]);
-                        curr = parentNode[curr];
-                        guard++;
+                    alleyMid.reverse();
+
+                    const stage2Path = [];
+                    const hasAlleyLeg = !targetIsDrivable && handoffPt !== null;
+                    if (hasAlleyLeg) {
+                        stage2Path.push([handoffPt[0], handoffPt[1]]);
+                        for (let i = alleyMid.length - 2; i >= 0; i--) {
+                            stage2Path.push(alleyMid[i]);
+                        }
+                        if (targetSnap.snapDist > 0.05) {
+                            stage2Path.push([targetSnap.proj.projLat, targetSnap.proj.projLng]);
+                        }
+                        stage2Path.push([targetLat, targetLng]);
                     }
+
+                    // stage1Path đi từ [endLat, endLng] (Trạm cứu hỏa) -> điểm dừng đỗ (handoffPt hoặc thẳng tới target)
+                    const stage1Path = [[endLat, endLng]];
+                    if (anchorSnap && anchorSnap.snapDist > 0.05) {
+                        stage1Path.push([anchorSnap.proj.projLat, anchorSnap.proj.projLng]);
+                    }
+                    truckMid.forEach(pt => stage1Path.push(pt));
+                    if (hasAlleyLeg) {
+                        stage1Path.push([handoffPt[0], handoffPt[1]]);
+                    } else {
+                        if (handoffPt) stage1Path.push([handoffPt[0], handoffPt[1]]);
+                        if (targetSnap.snapDist > 0.05) {
+                            stage1Path.push([targetSnap.proj.projLat, targetSnap.proj.projLng]);
+                        }
+                        stage1Path.push([targetLat, targetLng]);
+                    }
+
+                    // fullPath giữ chiều [target -> ... -> end] cho tính tương thích hiển thị tổng
+                    const fullPath = [];
+                    if (hasAlleyLeg) {
+                        for (let i = stage2Path.length - 1; i >= 0; i--) {
+                            fullPath.push(stage2Path[i]);
+                        }
+                        for (let i = stage1Path.length - 2; i >= 0; i--) {
+                            fullPath.push(stage1Path[i]);
+                        }
+                    } else {
+                        for (let i = stage1Path.length - 1; i >= 0; i--) {
+                            fullPath.push(stage1Path[i]);
+                        }
+                    }
+
+                    return {
+                        fullPath,
+                        stage1Path,
+                        stage2Path,
+                        handoffPoint: hasAlleyLeg ? handoffPt : null
+                    };
+                }
+
+                const nodeChain = [];
+                let curr = endNode;
+                let guard = 0;
+                while (curr !== -1 && guard < nCount) {
+                    nodeChain.push([cache.nodes[curr].lat, cache.nodes[curr].lng]);
+                    curr = parentNode[curr];
+                    guard++;
                 }
                 nodeChain.reverse();
 
@@ -2500,7 +2754,7 @@
             }
 
             function measureFireTruckPath(anchorSnap, endLat, endLng, withPath) {
-                if (!anchorSnap) return { dist: 999999, path: null, hasNarrowSegment: false };
+                if (!anchorSnap) return { dist: 999999, path: null, stage1Path: null, stage2Path: null, handoffPoint: null, stage1DistM: 0, stage2DistM: 0, hasNarrowSegment: false };
                 if (anchorSnap.edge.id === targetSnap.edge.id) {
                     const narrow = targetSnap.edge.effectiveWidth < 3.5 || targetSnap.edge.obstacleBlocked;
                     const path = [
@@ -2510,7 +2764,16 @@
                         [endLat, endLng]
                     ];
                     const total = computePolylineLength(path);
-                    return { dist: total, path: withPath ? path : null, hasNarrowSegment: narrow };
+                    return {
+                        dist: total,
+                        path: withPath ? path : null,
+                        stage1Path: withPath ? (narrow ? null : [...path].reverse()) : null,
+                        stage2Path: withPath ? (narrow ? [...path].reverse() : null) : null,
+                        handoffPoint: null,
+                        stage1DistM: narrow ? 0 : total,
+                        stage2DistM: narrow ? total : 0,
+                        hasNarrowSegment: narrow
+                    };
                 }
 
                 const tViaU = distTruck[anchorSnap.edge.u] + anchorSnap.distToU;
@@ -2518,21 +2781,80 @@
                 const tTotal = Math.min(tViaU, tViaV);
                 if (tTotal < 999990) {
                     const endNode = tViaU <= tViaV ? anchorSnap.edge.u : anchorSnap.edge.v;
-                    const fullPath = buildPathFromNode(endNode, anchorSnap, endLat, endLng, true);
-                    const exactDist = computePolylineLength(fullPath);
+                    const splitRes = buildPathFromNode(endNode, anchorSnap, endLat, endLng, true);
+                    const s1Dist = computePolylineLength(splitRes.stage1Path);
+                    const s2Dist = splitRes.stage2Path.length >= 2 ? computePolylineLength(splitRes.stage2Path) : 0;
+                    const exactDist = s1Dist + s2Dist;
                     return {
                         dist: exactDist,
-                        path: withPath ? fullPath : null,
+                        path: withPath ? splitRes.fullPath : null,
+                        stage1Path: withPath ? splitRes.stage1Path : null,
+                        stage2Path: withPath ? (splitRes.stage2Path.length >= 2 ? splitRes.stage2Path : null) : null,
+                        handoffPoint: splitRes.handoffPoint,
+                        stage1DistM: s1Dist,
+                        stage2DistM: s2Dist,
                         hasNarrowSegment: (targetSnap.edge.effectiveWidth < 3.5 || targetSnap.edge.obstacleBlocked)
                     };
                 }
 
                 // Nếu tuyến đường chính >= 3.5m bị chặn/tách cụm nhưng vẫn nối qua đường nội bộ/ngõ
-                const g = measureAndBuildPath(anchorSnap, endLat, endLng, withPath);
+                const g = measureAndBuildPath(anchorSnap, endLat, endLng, true);
                 if (g.dist < 999990) {
-                    return { dist: g.dist, path: g.path, hasNarrowSegment: true };
+                    if (targetIsDrivable) {
+                        const s1 = g.path ? [...g.path].reverse() : null;
+                        return {
+                            dist: g.dist,
+                            path: withPath ? g.path : null,
+                            stage1Path: withPath ? s1 : null,
+                            stage2Path: null,
+                            handoffPoint: null,
+                            stage1DistM: g.dist,
+                            stage2DistM: 0,
+                            hasNarrowSegment: true
+                        };
+                    }
+                    const nearestTruck = findNearestTruckPath();
+                    if (nearestTruck && nearestTruck.path && nearestTruck.path.length >= 2 && g.dist > nearestTruck.dist) {
+                        const hp = nearestTruck.path[nearestTruck.path.length - 1];
+                        const s2Path = [...nearestTruck.path].reverse();
+                        const s2Dist = nearestTruck.dist;
+                        const s1Dist = Math.max(0, g.dist - s2Dist);
+                        let splitIdx = 0;
+                        let bestSplitD = 999999;
+                        if (g.path) {
+                            for (let idx = 0; idx < g.path.length; idx++) {
+                                const d = metersBetween({ lat: g.path[idx][0], lng: g.path[idx][1] }, { lat: hp[0], lng: hp[1] });
+                                if (d < bestSplitD) {
+                                    bestSplitD = d;
+                                    splitIdx = idx;
+                                }
+                            }
+                        }
+                        const s1Path = g.path ? g.path.slice(splitIdx).reverse() : [[endLat, endLng], hp];
+                        if (s1Path.length < 2) s1Path.push(hp);
+                        return {
+                            dist: g.dist,
+                            path: withPath ? g.path : null,
+                            stage1Path: withPath ? s1Path : null,
+                            stage2Path: withPath ? s2Path : null,
+                            handoffPoint: [hp[0], hp[1]],
+                            stage1DistM: s1Dist,
+                            stage2DistM: s2Dist,
+                            hasNarrowSegment: true
+                        };
+                    }
+                    return {
+                        dist: g.dist,
+                        path: withPath ? g.path : null,
+                        stage1Path: null,
+                        stage2Path: withPath && g.path ? [...g.path].reverse() : null,
+                        handoffPoint: null,
+                        stage1DistM: 0,
+                        stage2DistM: g.dist,
+                        hasNarrowSegment: true
+                    };
                 }
-                return { dist: 999999, path: null, hasNarrowSegment: false };
+                return { dist: 999999, path: null, stage1Path: null, stage2Path: null, handoffPoint: null, stage1DistM: 0, stage2DistM: 0, hasNarrowSegment: false };
             }
 
             // Tìm đường từ điểm chấm tới nút xe chữa cháy gần nhất (cho tuyến tiếp cận ngõ hẹp)
@@ -2582,16 +2904,18 @@
                 .addTo(routeOverlayGroup);
 
             const ur = details.usedRoutes;
+            const tx = details.txResult;
 
-            // 1. Tuyến tiếp cận từ đường xe PCCC vào ngõ hẹp
-            if (ur.alleyApproach && ur.alleyApproach.path && ur.alleyApproach.path.length >= 2) {
+            // 1. Tuyến tiếp cận từ đường xe PCCC vào ngõ hẹp (chỉ vẽ riêng nếu chưa vẽ Chặng 2 trong tuyến trạm cứu hỏa)
+            const fireHasStage2Drawn = !!(ur.fireStation && ur.fireStation.stage2Path && ur.fireStation.stage2Path.length >= 2);
+            if (!fireHasStage2Drawn && ur.alleyApproach && ur.alleyApproach.path && ur.alleyApproach.path.length >= 2) {
                 const alleyExactM = computePolylineLength(ur.alleyApproach.path);
                 L.polyline(ur.alleyApproach.path, {
                     color: '#7c3aed',
                     weight: 5,
                     opacity: 0.9,
                     dashArray: '8, 6'
-                }).bindPopup(`<b>🛣️ Tuyến tiếp cận ngõ từ điểm đỗ xe PCCC</b><br>Khoảng cách theo tuyến đường: <b>${Math.round(alleyExactM)}m</b><br>Cổ chai nhỏ nhất: <b>${details.roadAccess.bottleneckWidth.toFixed(1)}m</b>`)
+                }).bindPopup(`<b>🏃 Chặng 2: Tiếp cận ngõ từ điểm đỗ xe PCCC</b><br>Quãng đường d₂: <b>${Math.round(alleyExactM)}m</b><br>Cổ chai nhỏ nhất: <b>${details.roadAccess.bottleneckWidth.toFixed(1)}m</b>`)
                   .addTo(routeOverlayGroup);
             }
 
@@ -2633,23 +2957,59 @@
                 });
             }
 
-            // 4. Tuyến tới trạm cứu hỏa gần nhất
-            if (ur.fireStation && ur.fireStation.path && ur.fireStation.path.length >= 2) {
-                const exactM = computePolylineLength(ur.fireStation.path);
-                const durText = (!ur.fireStation.isFallback && ur.fireStation.osrmDurationSec)
-                    ? ` • ⏱️ ~${Math.max(1, Math.round(ur.fireStation.osrmDurationSec / 60))} phút di chuyển`
-                    : '';
-                const srcTag = ur.fireStation.isOsrm ? ' (OSRM)' : '';
-                const fsDistText = ur.fireStation.isFallback
-                    ? `📏 Khoảng cách theo đường chim bay: <b>${(exactM / 1000).toFixed(2)} km</b> (${Math.round(exactM)}m)<br><i style="color:#d97706;">(Không có tuyến đường phù hợp${ur.fireStation.fallbackReason ? ': ' + ur.fireStation.fallbackReason : ''})</i>`
-                    : `🛣️ Khoảng cách theo tuyến đường${srcTag}: <b>${(exactM / 1000).toFixed(2)} km</b> (${Math.round(exactM)}m)${durText}${ur.fireStation.hasNarrowSegment ? '<br><span style="color:#d97706;">⚠️ Có đoạn ngõ hẹp &lt; 3.5m hoặc vật cản</span>' : ''}`;
-                L.polyline(ur.fireStation.path, {
-                    color: '#dc2626',
-                    weight: 4.5,
-                    opacity: ur.fireStation.isFallback ? 0.75 : 0.88,
-                    dashArray: ur.fireStation.isFallback ? '6, 8' : null
-                }).bindPopup(`<b>🚒 Trạm cứu hỏa: ${ur.fireStation.name}</b><br>${fsDistText}`)
-                  .addTo(routeOverlayGroup);
+            // 4. Tuyến tới trạm cứu hỏa gần nhất (tách rõ Chặng 1 xe chạy & Chặng 2 ngõ nhỏ + Điểm dừng đỗ)
+            if (ur.fireStation) {
+                const fs = ur.fireStation;
+                const srcTag = fs.isOsrm ? ' (OSRM)' : '';
+                const hasSplit = !!(fs.stage1Path && fs.stage1Path.length >= 2 && fs.stage2Path && fs.stage2Path.length >= 2);
+
+                if (hasSplit) {
+                    const s1M = computePolylineLength(fs.stage1Path);
+                    const s2M = computePolylineLength(fs.stage2Path);
+                    const s1Popup = fs.isFallback
+                        ? `<b>🚒 Chặng 1 - Xe chạy: ${fs.name}</b><br>📏 Chim bay tới điểm đỗ: <b>${(s1M / 1000).toFixed(2)} km</b> (${Math.round(s1M)}m)${tx ? `<br>⏱️ T_xe ≈ <b>${tx.tXe.toFixed(2)} phút</b> (α = ${tx.alpha})` : ''}`
+                        : `<b>🚒 Chặng 1 - Xe chữa cháy${srcTag}: ${fs.name}</b><br>🛣️ Đường lớn d₁: <b>${(s1M / 1000).toFixed(2)} km</b> (${Math.round(s1M)}m)${tx ? `<br>⏱️ T_xe = <b>${tx.tXe.toFixed(2)} phút</b> (v₁·α = ${(tx.v1 * tx.alpha).toFixed(1)} km/h)` : ''}`;
+
+                    L.polyline(fs.stage1Path, {
+                        color: '#dc2626',
+                        weight: 4.5,
+                        opacity: fs.isFallback ? 0.75 : 0.9,
+                        dashArray: fs.isFallback ? '6, 8' : null
+                    }).bindPopup(s1Popup).addTo(routeOverlayGroup);
+
+                    L.polyline(fs.stage2Path, {
+                        color: '#7c3aed',
+                        weight: 5,
+                        opacity: 0.92,
+                        dashArray: '8, 6'
+                    }).bindPopup(`<b>🏃 Chặng 2 - Tiếp cận ngõ hẹp</b><br>Quãng đường d₂: <b>${Math.round(s2M)}m</b> (${(s2M / 1000).toFixed(3)} km)<br>Cổ chai w = <b>${details.roadAccess.bottleneckWidth.toFixed(1)}m</b>${tx ? `<br>β₁ = ${tx.beta1} · β₂ = ${tx.beta2.toFixed(2)} · T_ngõ = <b>${tx.tNgo.toFixed(2)} phút</b>` : ''}`)
+                      .addTo(routeOverlayGroup);
+
+                    if (fs.handoffPoint) {
+                        const handoffIcon = L.divIcon({
+                            className: 'handoff-parking-pin',
+                            html: `<div style="width:22px;height:22px;border-radius:50%;background:#ffffff;border:2.5px solid #dc2626;color:#dc2626;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(15,23,42,0.35);">P</div>`,
+                            iconSize: [22, 22],
+                            iconAnchor: [11, 11]
+                        });
+                        L.marker(fs.handoffPoint, { icon: handoffIcon })
+                            .bindPopup(`<b>🅿️ Điểm dừng đỗ xe PCCC</b><br>Chuyển tiếp từ đường lớn vào ngõ hẹp<br>Chặng 1 (d₁): <b>${(s1M / 1000).toFixed(2)} km</b><br>Chặng 2 (d₂): <b>${Math.round(s2M)}m</b>${tx ? `<br>Tổng T(x,t): <b>${tx.totalMinutes.toFixed(2)} phút</b>` : ''}`)
+                            .addTo(routeOverlayGroup);
+                    }
+                } else if (fs.path && fs.path.length >= 2) {
+                    const exactM = computePolylineLength(fs.path);
+                    const txLine = tx ? `<br>⏱️ T(x, t) = <b>${tx.totalMinutes.toFixed(2)} phút</b> (T_xe = ${tx.tXe.toFixed(2)} phút, α = ${tx.alpha})` : '';
+                    const fsDistText = fs.isFallback
+                        ? `📏 Khoảng cách theo đường chim bay: <b>${(exactM / 1000).toFixed(2)} km</b> (${Math.round(exactM)}m)<br><i style="color:#d97706;">(Không có tuyến đường phù hợp${fs.fallbackReason ? ': ' + fs.fallbackReason : ''})</i>${txLine}`
+                        : `🛣️ Khoảng cách theo tuyến đường${srcTag}: <b>${(exactM / 1000).toFixed(2)} km</b> (${Math.round(exactM)}m)${txLine}${fs.hasNarrowSegment ? '<br><span style="color:#d97706;">⚠️ Có đoạn ngõ hẹp &lt; 3.5m hoặc vật cản</span>' : ''}`;
+                    L.polyline(fs.path, {
+                        color: '#dc2626',
+                        weight: 4.5,
+                        opacity: fs.isFallback ? 0.75 : 0.88,
+                        dashArray: fs.isFallback ? '6, 8' : null
+                    }).bindPopup(`<b>🚒 Trạm cứu hỏa: ${fs.name}</b><br>${fsDistText}`)
+                      .addTo(routeOverlayGroup);
+                }
             }
 
             // 5. Tuyến tới bệnh viện gần nhất
@@ -2706,9 +3066,28 @@
 
         async function resolveCombinedOSRMRoute(targetLat, targetLng, leadInPath, destLat, destLng) {
             const hasLeadIn = Array.isArray(leadInPath) && leadInPath.length >= 2;
-            const startPt = hasLeadIn ? leadInPath[leadInPath.length - 1] : [targetLat, targetLng];
+            const handoffPt = hasLeadIn ? [leadInPath[leadInPath.length - 1][0], leadInPath[leadInPath.length - 1][1]] : null;
+            const startPt = handoffPt || [targetLat, targetLng];
             const osrm = await fetchOSRMCarRoute(startPt[0], startPt[1], destLat, destLng);
             if (!osrm || !osrm.coords || osrm.coords.length < 2) return null;
+
+            // Chặng 1 (xe chạy): từ trạm/đích (dest) tới startPt (điểm dừng đỗ hoặc điểm cháy)
+            const stage1Path = [];
+            const osrmRev = [...osrm.coords].reverse();
+            stage1Path.push([destLat, destLng]);
+            osrmRev.forEach((pt) => {
+                const last = stage1Path[stage1Path.length - 1];
+                if (metersBetween({ lat: last[0], lng: last[1] }, { lat: pt[0], lng: pt[1] }) > 1.0) {
+                    stage1Path.push([pt[0], pt[1]]);
+                }
+            });
+            const s1Tail = stage1Path[stage1Path.length - 1];
+            if (metersBetween({ lat: s1Tail[0], lng: s1Tail[1] }, { lat: startPt[0], lng: startPt[1] }) > 1.0) {
+                stage1Path.push([startPt[0], startPt[1]]);
+            }
+
+            // Chặng 2 (ngõ hẹp): từ handoffPt đi vào [targetLat, targetLng]
+            const stage2Path = hasLeadIn ? [...leadInPath].reverse().map(pt => [pt[0], pt[1]]) : [];
 
             const combinedPath = [];
             if (hasLeadIn) {
@@ -2716,7 +3095,6 @@
             } else {
                 combinedPath.push([targetLat, targetLng]);
             }
-
             osrm.coords.forEach((pt, idx) => {
                 const last = combinedPath[combinedPath.length - 1];
                 if (idx === 0 && metersBetween({ lat: last[0], lng: last[1] }, { lat: pt[0], lng: pt[1] }) <= 1.0) {
@@ -2724,15 +3102,22 @@
                 }
                 combinedPath.push([pt[0], pt[1]]);
             });
-
             const tail = combinedPath[combinedPath.length - 1];
             if (metersBetween({ lat: tail[0], lng: tail[1] }, { lat: destLat, lng: destLng }) > 1.0) {
                 combinedPath.push([destLat, destLng]);
             }
 
-            const exactDist = computePolylineLength(combinedPath);
+            const stage1DistM = computePolylineLength(stage1Path);
+            const stage2DistM = stage2Path.length >= 2 ? computePolylineLength(stage2Path) : 0;
+            const exactDist = stage1DistM + stage2DistM;
+
             return {
                 path: combinedPath,
+                stage1Path,
+                stage2Path: stage2Path.length >= 2 ? stage2Path : null,
+                handoffPoint: handoffPt,
+                stage1DistM,
+                stage2DistM,
                 dist: exactDist,
                 osrmDurationSec: osrm.duration || 0,
                 isOsrm: true,
@@ -3127,6 +3512,115 @@
             calculateSafetyScore(center.lat, center.lng, false);
         }
 
+        function getCurrentSystemHourReal() {
+            const now = new Date();
+            return now.getHours() + (now.getMinutes() / 60) + (now.getSeconds() / 3600);
+        }
+
+        function formatHourHHMM(t) {
+            const safeT = ((t % 24) + 24) % 24;
+            const hrs = Math.floor(safeT);
+            const mins = Math.floor((safeT - hrs) * 60);
+            return String(hrs).padStart(2, '0') + ':' + String(mins).padStart(2, '0');
+        }
+
+        function tinhThoiGianTiepCan(d1, d2, w, coVatCan, coDayDien, t, v1 = 40.0, v2 = 7.2) {
+            // 1. Tính hệ số giao thông alpha(t)
+            let alpha = 1.0;
+            if ((t >= 7.0 && t < 9.0) || (t >= 16.5 && t < 19.5)) {
+                alpha = 0.4;
+            } else if (t >= 9.0 && t < 16.5) {
+                alpha = 0.7;
+            } else if ((t >= 6.0 && t < 7.0) || (t >= 19.5 && t < 22.0)) {
+                alpha = 0.8;
+            }
+
+            // 2. Tính thời gian chặng xe chạy (phút)
+            const safeD1 = Math.max(0, d1 || 0);
+            const t_xe = (safeD1 / (v1 * alpha)) * 60.0;
+
+            // 3. Tính thời gian chặng trong ngõ (phút)
+            const safeD2 = Math.max(0, d2 || 0);
+            let beta1 = 1.0;
+            let beta2 = 1.0;
+            let t_ngo = 0.0;
+            if (safeD2 > 0) {
+                beta1 = w >= 2.0 ? 0.85 : 0.65;
+                beta2 = 1.0 - (coVatCan ? 0.15 : 0.0) - (coDayDien ? 0.10 : 0.0);
+                t_ngo = (safeD2 / (v2 * beta1 * beta2)) * 60.0;
+            }
+
+            const totalMinutes = Math.round((1.5 + t_xe + t_ngo) * 100) / 100;
+            return {
+                t,
+                alpha,
+                d1: safeD1,
+                d2: safeD2,
+                w,
+                v1,
+                v2,
+                coVatCan: !!coVatCan,
+                coDayDien: !!coDayDien,
+                beta1,
+                beta2,
+                beta: Math.round(beta1 * beta2 * 1000) / 1000,
+                tTurnout: 1.5,
+                tXe: Math.round(t_xe * 100) / 100,
+                tNgo: Math.round(t_ngo * 100) / 100,
+                totalMinutes
+            };
+        }
+
+        function scoreFromResponseTime(totalMinutes) {
+            if (totalMinutes <= 5.0) return 100;
+            if (totalMinutes <= 8.0) return 75;
+            if (totalMinutes <= 12.0) return 40;
+            return 10;
+        }
+
+        function detectAlleyHazards(stage2Path, targetPt, d2Meters, roadAccess, ppgisObstacles, ppgisElectrics) {
+            if (!d2Meters || d2Meters <= 0) {
+                return { coVatCan: false, coDayDien: false };
+            }
+            let coVatCan = !!(roadAccess && roadAccess.obstacleBlocked);
+            let coDayDien = false;
+
+            if (stage2Path && stage2Path.length >= 2) {
+                if (!coVatCan) {
+                    for (let i = 0; i < ppgisObstacles.length; i++) {
+                        if (getMinDistanceToRoad(ppgisObstacles[i].lat, ppgisObstacles[i].lng, stage2Path) <= 25) {
+                            coVatCan = true;
+                            break;
+                        }
+                    }
+                }
+                for (let i = 0; i < ppgisElectrics.length; i++) {
+                    if (getMinDistanceToRoad(ppgisElectrics[i].lat, ppgisElectrics[i].lng, stage2Path) <= 25) {
+                        coDayDien = true;
+                        break;
+                    }
+                }
+            } else {
+                const scanRadiusObs = Math.min(120, Math.max(40, d2Meters + 15));
+                const scanRadiusElec = Math.min(100, Math.max(25, d2Meters + 10));
+                if (!coVatCan) {
+                    for (let i = 0; i < ppgisObstacles.length; i++) {
+                        if (metersBetween(targetPt, ppgisObstacles[i]) <= scanRadiusObs) {
+                            coVatCan = true;
+                            break;
+                        }
+                    }
+                }
+                for (let i = 0; i < ppgisElectrics.length; i++) {
+                    if (metersBetween(targetPt, ppgisElectrics[i]) <= scanRadiusElec) {
+                        coDayDien = true;
+                        break;
+                    }
+                }
+            }
+            return { coVatCan, coDayDien };
+        }
+
         function computeSafetyScoreDetails(targetLat, targetLng, includePaths = false) {
             if (!window.roadNetworkCache) rebuildRoadNetworkCache();
             const cache = window.roadNetworkCache;
@@ -3450,12 +3944,14 @@
                 alleyApproachRoute = targetDijkstra.findNearestTruckPath();
             }
 
-            // --- 4. TRẠM CỨU HỎA CHUYÊN DỤNG THEO TUYẾN ĐƯỜNG (TRỌNG SỐ 20%) ---
+            // --- 4. TRẠM CỨU HỎA CHUYÊN DỤNG HAI CHẶNG & THỜI GIAN TIẾP CẬN T(x, t) (TRỌNG SỐ 20%) ---
             const fireStations = points.filter(p => p.category === 'fire_station');
             let minDistFireStation = 3.2;
             let hasRealFireStationData = false;
             let fireIsBirdFly = false;
             let usedFireRoute = null;
+            let d1FireM = 3200;
+            let d2FireM = 0;
 
             if (fireStations.length > 0) {
                 hasRealFireStationData = true;
@@ -3471,6 +3967,11 @@
                                     name: fa.name,
                                     dist: r.dist,
                                     path: r.path,
+                                    stage1Path: r.stage1Path,
+                                    stage2Path: r.stage2Path,
+                                    handoffPoint: r.handoffPoint,
+                                    stage1DistM: r.stage1DistM,
+                                    stage2DistM: r.stage2DistM,
                                     hasNarrowSegment: r.hasNarrowSegment,
                                     isFallback: false
                                 };
@@ -3478,23 +3979,57 @@
                         });
                         if (bestDistM >= 999990) {
                             let minFb = 999999;
+                            const hasAlleyFallback = !!(alleyApproachRoute && alleyApproachRoute.path && alleyApproachRoute.path.length >= 2);
+                            const handoffFallback = hasAlleyFallback
+                                ? [alleyApproachRoute.path[alleyApproachRoute.path.length - 1][0], alleyApproachRoute.path[alleyApproachRoute.path.length - 1][1]]
+                                : null;
                             fireStations.forEach(st => {
-                                const d = metersBetween(targetPt, st);
-                                if (d < minFb) {
-                                    minFb = d;
-                                    usedFireRoute = {
-                                        name: st.name || 'Trạm cứu hỏa',
-                                        dist: d,
-                                        path: [[targetLat, targetLng], [st.lat, st.lng]],
-                                        isFallback: true,
-                                        fallbackReason: 'ngoài phạm vi mạng lưới hoặc tách rời'
-                                    };
+                                if (hasAlleyFallback && handoffFallback) {
+                                    const s2M = alleyApproachRoute.dist;
+                                    const s1M = metersBetween({ lat: handoffFallback[0], lng: handoffFallback[1] }, st);
+                                    const dTotal = s1M + s2M;
+                                    if (dTotal < minFb) {
+                                        minFb = dTotal;
+                                        const s2Path = [...alleyApproachRoute.path].reverse();
+                                        usedFireRoute = {
+                                            name: st.name || 'Trạm cứu hỏa',
+                                            dist: dTotal,
+                                            path: [...alleyApproachRoute.path, [st.lat, st.lng]],
+                                            stage1Path: [[st.lat, st.lng], handoffFallback],
+                                            stage2Path: s2Path,
+                                            handoffPoint: handoffFallback,
+                                            stage1DistM: s1M,
+                                            stage2DistM: s2M,
+                                            hasNarrowSegment: true,
+                                            isFallback: true,
+                                            fallbackReason: 'ngoài phạm vi mạng lưới hoặc tách rời'
+                                        };
+                                    }
+                                } else {
+                                    const d = metersBetween(targetPt, st);
+                                    if (d < minFb) {
+                                        minFb = d;
+                                        usedFireRoute = {
+                                            name: st.name || 'Trạm cứu hỏa',
+                                            dist: d,
+                                            path: [[targetLat, targetLng], [st.lat, st.lng]],
+                                            stage1Path: [[st.lat, st.lng], [targetLat, targetLng]],
+                                            stage2Path: null,
+                                            handoffPoint: null,
+                                            stage1DistM: d,
+                                            stage2DistM: 0,
+                                            isFallback: true,
+                                            fallbackReason: 'ngoài phạm vi mạng lưới hoặc tách rời'
+                                        };
+                                    }
                                 }
                             });
                             bestDistM = minFb;
                             fireIsBirdFly = true;
                         }
                         minDistFireStation = bestDistM / 1000;
+                        d1FireM = usedFireRoute ? (usedFireRoute.stage1DistM ?? bestDistM) : bestDistM;
+                        d2FireM = usedFireRoute ? (usedFireRoute.stage2DistM ?? 0) : 0;
                     } else if (fastAnchor) {
                         let bestDistM = Math.min(
                             fastAnchor.distToU + cache.nodeFireDist[fastAnchor.edge.u],
@@ -3522,6 +4057,8 @@
                             fireIsBirdFly = true;
                         }
                         minDistFireStation = bestDistM / 1000;
+                        d2FireM = (roadAccess.isNearAlley && !roadAccess.truckReachable) ? Math.min(bestDistM, roadAccess.totalHoseDist) : 0;
+                        d1FireM = Math.max(0, bestDistM - d2FireM);
                     } else {
                         let minFb = 999999;
                         fireStations.forEach(st => {
@@ -3533,6 +4070,11 @@
                                         name: st.name || 'Trạm cứu hỏa',
                                         dist: d,
                                         path: [[targetLat, targetLng], [st.lat, st.lng]],
+                                        stage1Path: [[st.lat, st.lng], [targetLat, targetLng]],
+                                        stage2Path: null,
+                                        handoffPoint: null,
+                                        stage1DistM: d,
+                                        stage2DistM: 0,
                                         isFallback: true,
                                         fallbackReason: 'vị trí chấm điểm ngoài phạm vi tuyến đường (>150m)'
                                     };
@@ -3540,6 +4082,8 @@
                             }
                         });
                         minDistFireStation = minFb / 1000;
+                        d1FireM = minFb;
+                        d2FireM = 0;
                         fireIsBirdFly = true;
                     }
                 } else {
@@ -3548,18 +4092,55 @@
                         const d = metersBetween(targetPt, st) / 1000;
                         if (d < minDist) {
                             minDist = d;
-                            if (includePaths) usedFireRoute = { name: st.name || 'Trạm cứu hỏa', dist: d * 1000, path: [[targetLat, targetLng], [st.lat, st.lng]], isFallback: true, fallbackReason: 'chưa có dữ liệu mạng lưới đường' };
+                            if (includePaths) {
+                                usedFireRoute = {
+                                    name: st.name || 'Trạm cứu hỏa',
+                                    dist: d * 1000,
+                                    path: [[targetLat, targetLng], [st.lat, st.lng]],
+                                    stage1Path: [[st.lat, st.lng], [targetLat, targetLng]],
+                                    stage2Path: null,
+                                    handoffPoint: null,
+                                    stage1DistM: d * 1000,
+                                    stage2DistM: 0,
+                                    isFallback: true,
+                                    fallbackReason: 'chưa có dữ liệu mạng lưới đường'
+                                };
+                            }
                         }
                     });
                     minDistFireStation = minDist;
+                    d1FireM = minDist * 1000;
+                    d2FireM = 0;
                     fireIsBirdFly = true;
                 }
+            } else {
+                d2FireM = (roadAccess.isNearAlley && !roadAccess.truckReachable) ? roadAccess.totalHoseDist : 0;
+                d1FireM = Math.max(0, minDistFireStation * 1000 - d2FireM);
             }
 
-            let scoreFireStation = 10;
-            if (minDistFireStation <= 1.5) scoreFireStation = 100;
-            else if (minDistFireStation <= 3.0) scoreFireStation = 75;
-            else if (minDistFireStation <= 5.0) scoreFireStation = 40;
+            const stage2PathForCheck = (usedFireRoute && usedFireRoute.stage2Path)
+                ? usedFireRoute.stage2Path
+                : (alleyApproachRoute && alleyApproachRoute.path ? alleyApproachRoute.path : null);
+            const alleyHazards = detectAlleyHazards(
+                stage2PathForCheck,
+                targetPt,
+                d2FireM,
+                roadAccess,
+                ppgisObstacles,
+                ppgisElectrics
+            );
+            const currentHourReal = getCurrentSystemHourReal();
+            const txResult = tinhThoiGianTiepCan(
+                d1FireM / 1000,
+                d2FireM / 1000,
+                roadAccess.bottleneckWidth,
+                alleyHazards.coVatCan,
+                alleyHazards.coDayDien,
+                currentHourReal,
+                40.0,
+                7.2
+            );
+            const scoreFireStation = scoreFromResponseTime(txResult.totalMinutes);
 
             // --- 5. BỆNH VIỆN / CƠ SỞ Y TẾ THEO TUYẾN ĐƯỜNG (TRỌNG SỐ 5%) ---
             const hospitals = points.filter(p => p.category === 'hospital');
@@ -3756,6 +4337,8 @@
                 minDistFireStation,
                 hasRealFireStationData,
                 fireIsBirdFly,
+                txResult,
+                alleyHazards,
                 scoreExtinguisher,
                 densityStationExt,
                 densityPPGISExt,
@@ -3802,6 +4385,7 @@
 
             const ur = details.usedRoutes || {};
             const ra = details.roadAccess;
+            const tx = details.txResult;
             const roadSummary = ra.isNearAlley
                 ? `Cổ chai ${ra.bottleneckWidth.toFixed(1)}m • Sâu ${Math.round(ra.totalHoseDist)}m`
                 : 'Chưa khảo sát';
@@ -3812,14 +4396,12 @@
                     : `theo tuyến (~${Math.round(details.minDistWater)}m)`)
                 : '(>400m)';
 
-            const fsDurLabel = (ur.fireStation && ur.fireStation.isOsrm && ur.fireStation.osrmDurationSec)
-                ? `, ~${Math.max(1, Math.round(ur.fireStation.osrmDurationSec / 60))} phút`
-                : '';
+            const txSummary = tx ? `T = ${tx.totalMinutes.toFixed(2)} phút · ` : '';
             const fireModeLabel = !details.hasRealFireStationData
-                ? `(Ước lượng ~${details.minDistFireStation.toFixed(2)}km)`
+                ? `(${txSummary}Ước lượng ~${details.minDistFireStation.toFixed(2)}km)`
                 : (details.fireIsBirdFly
-                    ? `<span style="color:#d97706;font-weight:700;">theo đường chim bay</span> (~${details.minDistFireStation.toFixed(2)}km)`
-                    : `theo tuyến${(ur.fireStation && ur.fireStation.isOsrm) ? ' OSRM' : ''} (~${details.minDistFireStation.toFixed(2)}km${fsDurLabel})`);
+                    ? `(${txSummary}<span style="color:#d97706;font-weight:700;">chim bay</span> ~${details.minDistFireStation.toFixed(2)}km)`
+                    : `(${txSummary}${(ur.fireStation && ur.fireStation.isOsrm) ? 'OSRM ' : ''}~${details.minDistFireStation.toFixed(2)}km)`);
 
             const extModeLabel = details.minDistExtinguisher < 9999
                 ? (details.extIsBirdFly
@@ -3838,7 +4420,33 @@
 
             let breakdownHtml = '';
             if (osrmStatus === 'loading') {
-                breakdownHtml += `<div style="padding:6px 9px; border-radius:9px; background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; font-size:10.5px; font-weight:700; margin-bottom:6px;">⏳ Đang đối chiếu tuyến đường thực tế qua OSRM...</div>`;
+                breakdownHtml += `<div style="padding:6px 9px; border-radius:9px; background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; font-size:10.5px; font-weight:700; margin-bottom:6px;">⏳ Đang đối chiếu tuyến xe cứu hỏa qua OSRM...</div>`;
+            }
+
+            if (tx) {
+                const hazardParts = [];
+                if (tx.coVatCan) hazardParts.push('Vật cản ngõ (-0.15)');
+                if (tx.coDayDien) hazardParts.push('Lưới điện (-0.10)');
+                const hazardNote = hazardParts.length > 0 ? ` · Trừ β₂: ${hazardParts.join(', ')}` : ' · Không cản trở β₂';
+                const stage2Detail = tx.d2 > 0
+                    ? `<b>${Math.round(tx.d2 * 1000)}m</b> (${tx.d2.toFixed(3)} km) · w=${tx.w.toFixed(1)}m · β₁=${tx.beta1} × β₂=${tx.beta2.toFixed(2)}${hazardNote} → <b>${tx.tNgo.toFixed(2)} phút</b>`
+                    : `<b>0m</b> (Xe tiếp cận trực tiếp) → <b>0.00 phút</b>`;
+
+                breakdownHtml += `
+                    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin-bottom:6px;">
+                        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
+                            <span style="font-size:11.5px;font-weight:800;color:#0f172a;">⏱️ Thời gian tiếp cận T(x, t)</span>
+                            <b style="font-size:16px;font-family:monospace;font-variant-numeric:tabular-nums;color:${tx.totalMinutes <= 5 ? '#10b981' : (tx.totalMinutes <= 8 ? '#2563eb' : (tx.totalMinutes <= 12 ? '#f97316' : '#ef4444'))};">${tx.totalMinutes.toFixed(2)} phút</b>
+                        </div>
+                        <div style="font-size:10px;color:#64748b;margin-top:3px;font-family:monospace;font-variant-numeric:tabular-nums;">
+                            Giờ t = ${formatHourHHMM(tx.t)} · α(t) = ${tx.alpha} · Chuẩn bị = 1.50 phút
+                        </div>
+                        <div style="font-size:10.5px;color:#334155;margin-top:6px;line-height:1.45;border-top:1px solid #e2e8f0;padding-top:6px;">
+                            <div>• Chặng 1 (Xe chạy): <b>${tx.d1.toFixed(2)} km</b> · v₁·α = ${(tx.v1 * tx.alpha).toFixed(1)} km/h → <b>${tx.tXe.toFixed(2)} phút</b></div>
+                            <div>• Chặng 2 (Trong ngõ): ${stage2Detail}</div>
+                        </div>
+                    </div>
+                `;
             }
 
             breakdownHtml += `
@@ -3907,6 +4515,11 @@
                     name: bestFsName,
                     dist: bestFs.dist,
                     path: bestFs.path,
+                    stage1Path: bestFs.stage1Path,
+                    stage2Path: bestFs.stage2Path,
+                    handoffPoint: bestFs.handoffPoint,
+                    stage1DistM: bestFs.stage1DistM,
+                    stage2DistM: bestFs.stage2DistM,
                     hasNarrowSegment: hasNarrowAlley,
                     isFallback: false,
                     isOsrm: true,
@@ -3914,11 +4527,22 @@
                 };
                 details.minDistFireStation = bestFs.dist / 1000;
                 details.fireIsBirdFly = false;
-                let scFs = 10;
-                if (details.minDistFireStation <= 1.5) scFs = 100;
-                else if (details.minDistFireStation <= 3.0) scFs = 75;
-                else if (details.minDistFireStation <= 5.0) scFs = 40;
-                details.scoreFireStation = scFs;
+
+                const d1Km = (bestFs.stage1DistM || 0) / 1000;
+                const d2Km = (bestFs.stage2DistM || 0) / 1000;
+                const oldTx = details.txResult;
+                const hazards = details.alleyHazards || { coVatCan: false, coDayDien: false };
+                details.txResult = tinhThoiGianTiepCan(
+                    d1Km,
+                    d2Km,
+                    details.roadAccess.bottleneckWidth,
+                    hazards.coVatCan,
+                    hazards.coDayDien,
+                    oldTx ? oldTx.t : getCurrentSystemHourReal(),
+                    40.0,
+                    7.2
+                );
+                details.scoreFireStation = scoreFromResponseTime(details.txResult.totalMinutes);
                 updated = true;
             }
 
