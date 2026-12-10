@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Bản đồ PCCC Phường Láng</title>
+    <title>Bản đồ An toàn PCCC & Cứu hộ - Web Base Vi mô Phường Láng</title>
     
     <!-- Thư viện CSS Leaflet -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -710,19 +710,30 @@
             display: none;
         }
 
+        #map .leaflet-top.leaflet-right {
+            z-index: 1200;
+        }
+
         #map .custom-layers-control:not(.is-collapsed) .leaflet-control-layers-list {
-            display: block;
-            background: rgba(255, 255, 255, 0.95);
+            display: flex;
+            flex-direction: column;
+            background: rgba(255, 255, 255, 0.98);
             backdrop-filter: blur(14px);
             -webkit-backdrop-filter: blur(14px);
-            border-radius: 20px;
+            border-radius: 18px;
             padding: 12px 14px;
-            width: 268px;
-            max-width: calc(100vw - 30px);
-            max-height: 62vh;
-            overflow-y: auto;
-            box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(255, 255, 255, 0.7) inset;
+            width: 288px;
+            max-width: calc(100vw - 28px);
+            max-height: min(78vh, calc(100vh - 96px));
+            overflow: hidden;
+            color: #0f172a;
+            box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(15, 23, 42, 0.08);
             animation: layerPanelFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            margin-bottom: 0;
+        }
+
+        #map .custom-layers-control.is-weights-tab:not(.is-collapsed) .leaflet-control-layers-list {
+            width: min(440px, calc(100vw - 28px));
         }
 
         @keyframes layerPanelFadeIn {
@@ -734,17 +745,53 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding-bottom: 8px;
-            margin-bottom: 6px;
+            gap: 8px;
+            padding-bottom: 10px;
+            margin-bottom: 8px;
             border-bottom: 1px solid #e2e8f0;
-            font-size: 11.5px;
-            font-weight: 800;
+            flex-shrink: 0;
+        }
+
+        .layers-tab-bar {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            padding: 3px;
+            background: #f1f5f9;
+            border-radius: 10px;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .layers-tab-btn {
+            flex: 1;
+            border: none;
+            background: transparent;
+            color: #475569;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 6px 8px;
+            border-radius: 7px;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+        }
+
+        .layers-tab-btn:hover {
             color: #0f172a;
         }
 
+        .layers-tab-btn.active {
+            background: #ffffff;
+            color: #0f172a;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+        }
+
         .layers-panel-close {
-            width: 24px;
-            height: 24px;
+            width: 28px;
+            height: 28px;
             border-radius: 50%;
             border: none;
             background: #f1f5f9;
@@ -755,6 +802,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            flex-shrink: 0;
             transition: background 0.15s, color 0.15s;
         }
 
@@ -767,11 +815,15 @@
             display: flex;
             flex-direction: column;
             gap: 2px;
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            padding-right: 2px;
         }
 
         #map .custom-layers-control .leaflet-control-layers-overlays label {
             margin: 0;
-            padding: 5px 6px;
+            padding: 6px 8px;
             border-radius: 9px;
             cursor: pointer;
             font-size: 11.5px;
@@ -795,6 +847,385 @@
             top: 0;
             accent-color: #2563eb;
             cursor: pointer;
+        }
+
+        /* BẢNG CÂY TRỌNG SỐ LOGIC TRONG PANEL GÓC TRÊN PHẢI */
+        .weights-panel-root {
+            display: none;
+            flex-direction: column;
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .weights-panel-root.active {
+            display: flex;
+        }
+
+        .weights-scroll-body {
+            display: block;
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .tree-node {
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            background: #ffffff;
+            margin-bottom: 7px;
+        }
+
+        .tree-node:last-child {
+            margin-bottom: 0;
+        }
+
+        .tree-node.level-0 {
+            border-color: #cbd5e1;
+            background: #ffffff;
+        }
+
+        .tree-node.level-1 {
+            border-color: #e2e8f0;
+            background: #ffffff;
+        }
+
+        .tree-node.level-2 {
+            border-color: #e2e8f0;
+            background: #ffffff;
+        }
+
+        .tree-node-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 7px 9px;
+        }
+
+        .tree-toggle-btn {
+            flex: 1;
+            min-width: 0;
+            border: none;
+            background: transparent;
+            padding: 0;
+            margin: 0;
+            text-align: left;
+            cursor: pointer;
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+            color: #0f172a;
+        }
+
+        .tree-toggle-btn:hover .tree-node-title {
+            color: #2563eb;
+        }
+
+        .tree-caret {
+            font-size: 10px;
+            line-height: 16px;
+            color: #64748b;
+            transition: transform 0.16s ease;
+            flex-shrink: 0;
+            display: inline-block;
+            width: 11px;
+        }
+
+        .tree-node.is-open > .tree-node-header .tree-caret {
+            transform: rotate(90deg);
+            color: #2563eb;
+        }
+
+        .tree-node-title {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #0f172a;
+            line-height: 1.3;
+            transition: color 0.15s;
+        }
+
+        .tree-node.level-0 > .tree-node-header .tree-node-title {
+            font-size: 12px;
+        }
+
+        .tree-node-meta {
+            font-size: 10px;
+            color: #64748b;
+            margin-top: 1px;
+            line-height: 1.25;
+        }
+
+        .tree-children {
+            display: none;
+            padding: 8px 9px 9px 10px;
+            border-top: 1px solid #e2e8f0;
+            background: #f8fafc;
+            border-radius: 0 0 10px 10px;
+        }
+
+        .tree-node.is-open > .tree-children {
+            display: block;
+        }
+
+        .tree-formula-box {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 6px 8px;
+            margin-bottom: 8px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 10.5px;
+            line-height: 1.45;
+            color: #1e293b;
+            word-break: break-word;
+        }
+
+        .tree-formula-label {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-size: 9.5px;
+            font-weight: 700;
+            color: #64748b;
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        .ahp-balance-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 6px 8px;
+            margin-bottom: 8px;
+        }
+
+        .ahp-autobalance-label {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 10.5px;
+            font-weight: 600;
+            color: #334155;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .ahp-autobalance-label input {
+            accent-color: #2563eb;
+            cursor: pointer;
+        }
+
+        .weights-sum-readout {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-variant-numeric: tabular-nums;
+            font-size: 11px;
+            font-weight: 700;
+            color: #059669;
+            white-space: nowrap;
+        }
+
+        .weights-sum-readout.is-warn {
+            color: #dc2626;
+        }
+
+        .weights-normalize-btn {
+            border: 1px solid #cbd5e1;
+            background: #eff6ff;
+            color: #1d4ed8;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 3px 7px;
+            border-radius: 6px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .weights-normalize-btn:hover {
+            background: #dbeafe;
+        }
+
+        .stepper-wrap {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            flex-shrink: 0;
+        }
+
+        .lock-btn {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            color: #64748b;
+            font-size: 11px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+        }
+
+        .lock-btn.is-locked {
+            background: #fef3c7;
+            border-color: #f59e0b;
+            color: #b45309;
+        }
+
+        .stepper-btn {
+            width: 22px;
+            height: 24px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 1;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+        }
+
+        .stepper-btn:hover {
+            background: #f1f5f9;
+        }
+
+        .stepper-btn:active {
+            background: #e2e8f0;
+        }
+
+        .weight-num-input {
+            width: 52px;
+            height: 24px;
+            padding: 2px 5px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #0f172a;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-variant-numeric: tabular-nums;
+            font-size: 11px;
+            font-weight: 700;
+            text-align: right;
+            outline: none;
+        }
+
+        .weight-num-input:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+        }
+
+        .weight-unit {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 10px;
+            color: #64748b;
+            min-width: 22px;
+            text-align: left;
+        }
+
+        .weight-leaf-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 5px 0;
+            border-bottom: 1px solid #eef2f7;
+        }
+
+        .weight-leaf-row:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .weight-row-label {
+            font-size: 11px;
+            color: #1e293b;
+            line-height: 1.3;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .weight-row-hint {
+            display: block;
+            font-size: 9.5px;
+            color: #64748b;
+            margin-top: 1px;
+        }
+
+        .weights-validation-msg {
+            display: none;
+            margin-top: 6px;
+            padding: 6px 8px;
+            border-radius: 8px;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #b91c1c;
+            font-size: 10.5px;
+            font-weight: 600;
+            line-height: 1.35;
+            flex-shrink: 0;
+        }
+
+        .weights-validation-msg.active {
+            display: block;
+        }
+
+        .weights-footer {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding-top: 9px;
+            margin-top: 8px;
+            border-top: 1px solid #e2e8f0;
+            flex-shrink: 0;
+        }
+
+        .weights-btn-secondary {
+            flex: 1;
+            padding: 7px 10px;
+            border-radius: 9px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .weights-btn-secondary:hover {
+            background: #f1f5f9;
+        }
+
+        .weights-btn-primary {
+            flex: 1.3;
+            padding: 7px 12px;
+            border-radius: 9px;
+            border: none;
+            background: #2563eb;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .weights-btn-primary:hover:not(:disabled) {
+            background: #1d4ed8;
+        }
+
+        .weights-btn-primary:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
         }
     </style>
 </head>
@@ -1118,6 +1549,819 @@
         };
         const layersControl = L.control.layers(null, overlayLayers, { position: 'topright', collapsed: false }).addTo(map);
 
+        const SCORING_WEIGHTS_STORAGE_KEY = 'pccc_scoring_weights_v1';
+        const DEFAULT_SCORING_WEIGHTS = {
+            // 1. Trọng số cấu thành điểm AHP (%)
+            wRoadPct: 30,
+            wWaterPct: 25,
+            wFireStationPct: 20,
+            wExtinguisherPct: 20,
+            wHospitalPct: 5,
+
+            // 1A. Trọng số con - Tiếp cận mạng lưới ngõ
+            roadWidthScoreLt2: 15,
+            roadWidthScore2to35: 45,
+            roadWidthScore35to5: 80,
+            roadWidthScoreGe5: 100,
+            roadAlleyDepthPenaltyMax: 0.40,
+            roadOffRoadPenaltyMax: 0.15,
+            roadExtCompensationWeight: 0.70,
+
+            // 1B. Trọng số con - Nguồn nước PCCC
+            sigmaWater: 80.0,
+            waterMaxRadius: 400,
+            damagedHydrantEffectiveness: 0.25,
+
+            // 1C. Trọng số con - Trạm cứu hỏa & T(x,t)
+            txTurnoutMin: 1.5,
+            txV1: 40.0,
+            txV2: 7.2,
+            alphaPeak: 0.40,
+            alphaDay: 0.70,
+            alphaShoulder: 0.80,
+            alphaNight: 1.00,
+            beta1Wide: 0.85,
+            beta1Narrow: 0.65,
+            beta2ObstaclePenalty: 0.15,
+            beta2WirePenalty: 0.10,
+            txScoreLe5: 100,
+            txScoreLe8: 75,
+            txScoreLe12: 40,
+            txScoreGt12: 10,
+
+            // 1D. Trọng số con - Bình PCCC tại chỗ
+            sigmaExt: 35.0,
+            extMaxRadius: 120,
+            extStationWeight: 1.0,
+            extPPGISWeight: 1.0,
+
+            // 1E. Trọng số con - Bệnh viện / Cấp cứu
+            hospitalThreshNearKm: 3.0,
+            hospitalScoreNear: 100,
+            hospitalThreshMidKm: 6.0,
+            hospitalScoreMid: 70,
+            hospitalScoreFar: 30,
+
+            // 2. Hệ số phạt rủi ro PPGIS & Ngõ hẹp
+            ppgisElectricRadius: 25,
+            ppgisElectricMinMult: 0.65,
+            ppgisElectricSlope: 0.17,
+            ppgisElectricFloor: 0.50,
+            ppgisObstacleRadius: 40,
+            ppgisObstacleMinMult: 0.75,
+            ppgisObstacleSlope: 0.13,
+            ppgisObstacleFloor: 0.55,
+            ppgisHydrantRadius: 30,
+            ppgisHydrantMinMult: 0.80,
+            ppgisHydrantSlope: 0.10,
+            ppgisHydrantFloor: 0.65,
+            narrowNoExtFactor: 0.85,
+            minTotalPenaltyFactor: 0.25,
+
+            // 3. Ngưỡng phân cấp an toàn (Cấp I - IV)
+            tier1Min: 80,
+            tier2Min: 60,
+            tier3Min: 40
+        };
+
+        function loadScoringWeights() {
+            const merged = { ...DEFAULT_SCORING_WEIGHTS };
+            try {
+                const raw = localStorage.getItem(SCORING_WEIGHTS_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') {
+                        Object.keys(DEFAULT_SCORING_WEIGHTS).forEach(k => {
+                            const val = parseFloat(parsed[k]);
+                            if (!isNaN(val) && isFinite(val)) merged[k] = val;
+                        });
+                    }
+                }
+            } catch (e) {}
+            const ahpKeys = ['wRoadPct', 'wWaterPct', 'wFireStationPct', 'wExtinguisherPct', 'wHospitalPct'];
+            const sum = ahpKeys.reduce((acc, k) => acc + Math.max(0, merged[k] || 0), 0);
+            if (Math.abs(sum - 100) >= 0.05) {
+                if (sum <= 0) {
+                    ahpKeys.forEach(k => { merged[k] = DEFAULT_SCORING_WEIGHTS[k]; });
+                } else {
+                    let run = 0;
+                    ahpKeys.forEach((k, idx) => {
+                        if (idx === ahpKeys.length - 1) merged[k] = Math.max(0, Math.round((100 - run) * 10) / 10);
+                        else {
+                            const val = Math.round(((Math.max(0, merged[k] || 0) / sum) * 100) * 10) / 10;
+                            merged[k] = val;
+                            run += val;
+                        }
+                    });
+                }
+            }
+            return merged;
+        }
+
+        window.scoringWeights = loadScoringWeights();
+
+        function getScoringWeights() {
+            if (!window.scoringWeights) window.scoringWeights = loadScoringWeights();
+            return window.scoringWeights;
+        }
+
+        function saveScoringWeights(weights) {
+            window.scoringWeights = weights;
+            try {
+                localStorage.setItem(SCORING_WEIGHTS_STORAGE_KEY, JSON.stringify(weights));
+            } catch (e) {}
+        }
+
+        let _weightsHeatmapDebounce = null;
+        window.ahpAutoBalance = true;
+        window.lockedAhpKeys = {};
+
+        const AHP_KEYS = ['wRoadPct', 'wWaterPct', 'wFireStationPct', 'wExtinguisherPct', 'wHospitalPct'];
+
+        function getAhpWeightsSum(wObj) {
+            const w = wObj || getScoringWeights();
+            return Math.round(AHP_KEYS.reduce((acc, k) => acc + (parseFloat(w[k]) || 0), 0) * 10) / 10;
+        }
+
+        function isAhpSumValid(wObj) {
+            return Math.abs(getAhpWeightsSum(wObj) - 100) < 0.05;
+        }
+
+        function setWeightsValidationMessage(msg) {
+            const box = document.getElementById('weightsValidationMsg');
+            if (!box) return;
+            if (msg) {
+                box.textContent = msg;
+                box.classList.add('active');
+            } else {
+                box.textContent = '';
+                box.classList.remove('active');
+            }
+        }
+
+        function adjustAhpWeight(changedKey, rawTargetVal) {
+            const w = getScoringWeights();
+            const oldVal = parseFloat(w[changedKey]) || 0;
+            let targetVal = Math.max(0, Math.min(100, Math.round(rawTargetVal * 10) / 10));
+
+            if (!window.ahpAutoBalance) {
+                w[changedKey] = targetVal;
+                syncWeightsPanelInputs();
+                if (isAhpSumValid(w)) {
+                    setWeightsValidationMessage('');
+                    applyScoringWeightsLive(false);
+                } else {
+                    const sum = getAhpWeightsSum(w);
+                    const diff = Math.round((100 - sum) * 10) / 10;
+                    setWeightsValidationMessage(
+                        diff > 0
+                            ? `Tổng 5 trọng số phải bằng 100% (hiện tại ${sum}%, cần thêm +${diff}%).`
+                            : `Tổng 5 trọng số phải bằng 100% (hiện tại ${sum}%, cần bớt ${Math.abs(diff)}%).`
+                    );
+                    updateWeightsSumBadge();
+                }
+                return;
+            }
+
+            // Chế độ tự động bù trừ để tổng 5 trọng số luôn giữ đúng 100%
+            const poolKeys = AHP_KEYS.filter(k => k !== changedKey && !window.lockedAhpKeys[k]);
+            if (poolKeys.length === 0) {
+                setWeightsValidationMessage('Đang khóa toàn bộ các tiêu chí còn lại. Hãy mở khóa ít nhất 1 tiêu chí để bù trừ giữ tổng 100%.');
+                syncWeightsPanelInputs();
+                return;
+            }
+
+            const lockedSum = AHP_KEYS.filter(k => k !== changedKey && window.lockedAhpKeys[k])
+                .reduce((acc, k) => acc + (parseFloat(w[k]) || 0), 0);
+            const maxAllowedForThis = Math.max(0, Math.round((100 - lockedSum) * 10) / 10);
+            targetVal = Math.min(targetVal, maxAllowedForThis);
+
+            const poolTargetSum = Math.max(0, Math.round((100 - lockedSum - targetVal) * 10) / 10);
+            const poolCurrentSum = poolKeys.reduce((acc, k) => acc + (parseFloat(w[k]) || 0), 0);
+
+            w[changedKey] = targetVal;
+
+            if (poolCurrentSum <= 0) {
+                const even = Math.floor((poolTargetSum / poolKeys.length) * 10) / 10;
+                let assigned = 0;
+                poolKeys.forEach((k, idx) => {
+                    if (idx === poolKeys.length - 1) {
+                        w[k] = Math.round((poolTargetSum - assigned) * 10) / 10;
+                    } else {
+                        w[k] = even;
+                        assigned += even;
+                    }
+                });
+            } else {
+                let assigned = 0;
+                poolKeys.forEach((k, idx) => {
+                    if (idx === poolKeys.length - 1) {
+                        w[k] = Math.max(0, Math.round((poolTargetSum - assigned) * 10) / 10);
+                    } else {
+                        const share = Math.max(0, Math.round(((w[k] / poolCurrentSum) * poolTargetSum) * 10) / 10);
+                        w[k] = share;
+                        assigned += share;
+                    }
+                });
+                // Đảm bảo tổng tuyệt đối 100.0%
+                const drift = Math.round((100 - getAhpWeightsSum(w)) * 10) / 10;
+                if (Math.abs(drift) >= 0.05) {
+                    const lastK = poolKeys[poolKeys.length - 1];
+                    w[lastK] = Math.max(0, Math.round((w[lastK] + drift) * 10) / 10);
+                }
+            }
+
+            setWeightsValidationMessage('');
+            syncWeightsPanelInputs();
+            applyScoringWeightsLive(false);
+        }
+
+        function enforceCrossFieldConstraints(changedKey) {
+            const w = getScoringWeights();
+            // 1. Độ rộng ngõ: w<2m <= 2-3.5m <= 3.5-5m <= >=5m
+            if (changedKey === 'roadWidthScoreLt2') {
+                w.roadWidthScore2to35 = Math.max(w.roadWidthScore2to35, w.roadWidthScoreLt2);
+                w.roadWidthScore35to5 = Math.max(w.roadWidthScore35to5, w.roadWidthScore2to35);
+                w.roadWidthScoreGe5 = Math.max(w.roadWidthScoreGe5, w.roadWidthScore35to5);
+            } else if (changedKey === 'roadWidthScore2to35') {
+                w.roadWidthScoreLt2 = Math.min(w.roadWidthScoreLt2, w.roadWidthScore2to35);
+                w.roadWidthScore35to5 = Math.max(w.roadWidthScore35to5, w.roadWidthScore2to35);
+                w.roadWidthScoreGe5 = Math.max(w.roadWidthScoreGe5, w.roadWidthScore35to5);
+            } else if (changedKey === 'roadWidthScore35to5') {
+                w.roadWidthScore2to35 = Math.min(w.roadWidthScore2to35, w.roadWidthScore35to5);
+                w.roadWidthScoreLt2 = Math.min(w.roadWidthScoreLt2, w.roadWidthScore2to35);
+                w.roadWidthScoreGe5 = Math.max(w.roadWidthScoreGe5, w.roadWidthScore35to5);
+            } else if (changedKey === 'roadWidthScoreGe5') {
+                w.roadWidthScore35to5 = Math.min(w.roadWidthScore35to5, w.roadWidthScoreGe5);
+                w.roadWidthScore2to35 = Math.min(w.roadWidthScore2to35, w.roadWidthScore35to5);
+                w.roadWidthScoreLt2 = Math.min(w.roadWidthScoreLt2, w.roadWidthScore2to35);
+            }
+
+            // 2. Nguồn nước & Bình PCCC: tầm quét >= bán kính Gauss
+            if (changedKey === 'sigmaWater') w.waterMaxRadius = Math.max(w.waterMaxRadius, w.sigmaWater);
+            if (changedKey === 'waterMaxRadius') w.sigmaWater = Math.min(w.sigmaWater, w.waterMaxRadius);
+            if (changedKey === 'sigmaExt') w.extMaxRadius = Math.max(w.extMaxRadius, w.sigmaExt);
+            if (changedKey === 'extMaxRadius') w.sigmaExt = Math.min(w.sigmaExt, w.extMaxRadius);
+
+            // 3. Hệ số alpha(t): cao điểm <= ban ngày <= chuyển giao <= đêm
+            if (changedKey === 'alphaPeak') {
+                w.alphaDay = Math.max(w.alphaDay, w.alphaPeak);
+                w.alphaShoulder = Math.max(w.alphaShoulder, w.alphaDay);
+                w.alphaNight = Math.max(w.alphaNight, w.alphaShoulder);
+            } else if (changedKey === 'alphaDay') {
+                w.alphaPeak = Math.min(w.alphaPeak, w.alphaDay);
+                w.alphaShoulder = Math.max(w.alphaShoulder, w.alphaDay);
+                w.alphaNight = Math.max(w.alphaNight, w.alphaShoulder);
+            } else if (changedKey === 'alphaShoulder') {
+                w.alphaDay = Math.min(w.alphaDay, w.alphaShoulder);
+                w.alphaPeak = Math.min(w.alphaPeak, w.alphaDay);
+                w.alphaNight = Math.max(w.alphaNight, w.alphaShoulder);
+            } else if (changedKey === 'alphaNight') {
+                w.alphaShoulder = Math.min(w.alphaShoulder, w.alphaNight);
+                w.alphaDay = Math.min(w.alphaDay, w.alphaShoulder);
+                w.alphaPeak = Math.min(w.alphaPeak, w.alphaDay);
+            }
+
+            // 4. Beta1 & Beta2
+            if (changedKey === 'beta1Narrow') w.beta1Wide = Math.max(w.beta1Wide, w.beta1Narrow);
+            if (changedKey === 'beta1Wide') w.beta1Narrow = Math.min(w.beta1Narrow, w.beta1Wide);
+            if (changedKey === 'beta2ObstaclePenalty' && (w.beta2ObstaclePenalty + w.beta2WirePenalty > 0.90)) {
+                w.beta2WirePenalty = Math.max(0, Math.round((0.90 - w.beta2ObstaclePenalty) * 100) / 100);
+            }
+            if (changedKey === 'beta2WirePenalty' && (w.beta2ObstaclePenalty + w.beta2WirePenalty > 0.90)) {
+                w.beta2ObstaclePenalty = Math.max(0, Math.round((0.90 - w.beta2WirePenalty) * 100) / 100);
+            }
+
+            // 5. Quy đổi điểm T(x,t): <=5 >= <=8 >= <=12 >= >12
+            if (changedKey === 'txScoreLe5') {
+                w.txScoreLe8 = Math.min(w.txScoreLe8, w.txScoreLe5);
+                w.txScoreLe12 = Math.min(w.txScoreLe12, w.txScoreLe8);
+                w.txScoreGt12 = Math.min(w.txScoreGt12, w.txScoreLe12);
+            } else if (changedKey === 'txScoreLe8') {
+                w.txScoreLe5 = Math.max(w.txScoreLe5, w.txScoreLe8);
+                w.txScoreLe12 = Math.min(w.txScoreLe12, w.txScoreLe8);
+                w.txScoreGt12 = Math.min(w.txScoreGt12, w.txScoreLe12);
+            } else if (changedKey === 'txScoreLe12') {
+                w.txScoreLe8 = Math.max(w.txScoreLe8, w.txScoreLe12);
+                w.txScoreLe5 = Math.max(w.txScoreLe5, w.txScoreLe8);
+                w.txScoreGt12 = Math.min(w.txScoreGt12, w.txScoreLe12);
+            } else if (changedKey === 'txScoreGt12') {
+                w.txScoreLe12 = Math.max(w.txScoreLe12, w.txScoreGt12);
+                w.txScoreLe8 = Math.max(w.txScoreLe8, w.txScoreLe12);
+                w.txScoreLe5 = Math.max(w.txScoreLe5, w.txScoreLe8);
+            }
+
+            // 6. Bệnh viện: d_near < d_mid & S_near >= S_mid >= S_far
+            if (changedKey === 'hospitalThreshNearKm') w.hospitalThreshMidKm = Math.max(w.hospitalThreshMidKm, Math.round((w.hospitalThreshNearKm + 0.5) * 10) / 10);
+            if (changedKey === 'hospitalThreshMidKm') w.hospitalThreshNearKm = Math.min(w.hospitalThreshNearKm, Math.max(0.5, Math.round((w.hospitalThreshMidKm - 0.5) * 10) / 10));
+            if (changedKey === 'hospitalScoreNear') {
+                w.hospitalScoreMid = Math.min(w.hospitalScoreMid, w.hospitalScoreNear);
+                w.hospitalScoreFar = Math.min(w.hospitalScoreFar, w.hospitalScoreMid);
+            } else if (changedKey === 'hospitalScoreMid') {
+                w.hospitalScoreNear = Math.max(w.hospitalScoreNear, w.hospitalScoreMid);
+                w.hospitalScoreFar = Math.min(w.hospitalScoreFar, w.hospitalScoreMid);
+            } else if (changedKey === 'hospitalScoreFar') {
+                w.hospitalScoreMid = Math.max(w.hospitalScoreMid, w.hospitalScoreFar);
+                w.hospitalScoreNear = Math.max(w.hospitalScoreNear, w.hospitalScoreMid);
+            }
+
+            // 7. PPGIS penalties: tâm + hồi phục <= 1.0 & sàn <= tâm
+            [['ppgisElectricMinMult', 'ppgisElectricSlope', 'ppgisElectricFloor'],
+             ['ppgisObstacleMinMult', 'ppgisObstacleSlope', 'ppgisObstacleFloor'],
+             ['ppgisHydrantMinMult', 'ppgisHydrantSlope', 'ppgisHydrantFloor']].forEach(([mK, sK, fK]) => {
+                if (w[mK] + w[sK] > 1.0) {
+                    if (changedKey === mK) w[sK] = Math.max(0, Math.round((1.0 - w[mK]) * 100) / 100);
+                    else w[mK] = Math.max(0.1, Math.round((1.0 - w[sK]) * 100) / 100);
+                }
+                if (w[fK] > w[mK]) {
+                    if (changedKey === fK) w[fK] = w[mK];
+                    else w[fK] = w[mK];
+                }
+            });
+
+            // 8. Phân cấp: tier1Min > tier2Min > tier3Min
+            if (changedKey === 'tier1Min') {
+                w.tier2Min = Math.min(w.tier2Min, Math.max(2, w.tier1Min - 1));
+                w.tier3Min = Math.min(w.tier3Min, Math.max(1, w.tier2Min - 1));
+            } else if (changedKey === 'tier2Min') {
+                w.tier1Min = Math.max(w.tier1Min, Math.min(100, w.tier2Min + 1));
+                w.tier3Min = Math.min(w.tier3Min, Math.max(1, w.tier2Min - 1));
+            } else if (changedKey === 'tier3Min') {
+                w.tier2Min = Math.max(w.tier2Min, Math.min(99, w.tier3Min + 1));
+                w.tier1Min = Math.max(w.tier1Min, Math.min(100, w.tier2Min + 1));
+            }
+        }
+
+        function applyScoringWeightsLive(forceRecalcPoint = false) {
+            if (!isAhpSumValid()) {
+                updateWeightsSumBadge();
+                return;
+            }
+            saveScoringWeights(window.scoringWeights);
+            updateWeightsSumBadge();
+            if (typeof isHeatmapActive !== 'undefined' && isHeatmapActive && typeof renderSafetyHeatmap === 'function') {
+                clearTimeout(_weightsHeatmapDebounce);
+                _weightsHeatmapDebounce = setTimeout(() => {
+                    renderSafetyHeatmap();
+                }, 140);
+            }
+            const modalEl = document.getElementById('scoreResultModal');
+            const isModalOpen = modalEl && modalEl.classList && modalEl.classList.contains('active');
+            if ((forceRecalcPoint || isModalOpen) && window.lastScoreDetails && !window.lastScoreDetails.isWaterSurface && typeof calculateSafetyScore === 'function') {
+                const lat = window.lastScoreDetails.targetLat;
+                const lng = window.lastScoreDetails.targetLng;
+                if (typeof lat === 'number' && typeof lng === 'number') {
+                    calculateSafetyScore(lat, lng, false);
+                }
+            }
+        }
+
+        function updateWeightsSumBadge() {
+            const sumEl = document.getElementById('weightsAhpSumReadout');
+            const normBtn = document.getElementById('weightsNormalizeBtn');
+            const applyBtn = document.getElementById('weightsApplyBtn');
+            const rounded = getAhpWeightsSum();
+            const isExact = Math.abs(rounded - 100) < 0.05;
+            if (sumEl) {
+                sumEl.textContent = isExact ? `Tổng: 100% ✓` : `Tổng: ${rounded}% (≠100%)`;
+                sumEl.classList.toggle('is-warn', !isExact);
+            }
+            if (normBtn) normBtn.style.display = isExact ? 'none' : 'inline-block';
+            if (applyBtn) applyBtn.disabled = !isExact;
+        }
+
+        function syncWeightsPanelInputs() {
+            const w = getScoringWeights();
+            document.querySelectorAll('[data-weight-key]').forEach(inp => {
+                const key = inp.getAttribute('data-weight-key');
+                if (key && w[key] !== undefined) {
+                    inp.value = w[key];
+                }
+            });
+            updateWeightsSumBadge();
+        }
+
+        function normalizeAhpWeights() {
+            const w = getScoringWeights();
+            const unlocked = AHP_KEYS.filter(k => !window.lockedAhpKeys[k]);
+            const targetPool = unlocked.length > 0 ? unlocked : AHP_KEYS;
+            const lockedSum = AHP_KEYS.filter(k => !targetPool.includes(k))
+                .reduce((acc, k) => acc + Math.max(0, w[k] || 0), 0);
+            const remainTarget = Math.max(0, Math.round((100 - lockedSum) * 10) / 10);
+            const poolSum = targetPool.reduce((acc, k) => acc + Math.max(0, w[k] || 0), 0);
+
+            if (poolSum <= 0) {
+                const even = Math.floor((remainTarget / targetPool.length) * 10) / 10;
+                let assigned = 0;
+                targetPool.forEach((k, idx) => {
+                    if (idx === targetPool.length - 1) w[k] = Math.round((remainTarget - assigned) * 10) / 10;
+                    else { w[k] = even; assigned += even; }
+                });
+            } else {
+                let running = 0;
+                targetPool.forEach((k, idx) => {
+                    if (idx === targetPool.length - 1) {
+                        w[k] = Math.max(0, Math.round((remainTarget - running) * 10) / 10);
+                    } else {
+                        const val = Math.round(((Math.max(0, w[k] || 0) / poolSum) * remainTarget) * 10) / 10;
+                        w[k] = val;
+                        running += val;
+                    }
+                });
+            }
+            setWeightsValidationMessage('');
+            syncWeightsPanelInputs();
+            applyScoringWeightsLive(false);
+        }
+
+        function resetScoringWeightsToDefault() {
+            window.scoringWeights = { ...DEFAULT_SCORING_WEIGHTS };
+            window.lockedAhpKeys = {};
+            document.querySelectorAll('[data-lock-key]').forEach(btn => {
+                btn.classList.remove('is-locked');
+                btn.textContent = '🔓';
+            });
+            setWeightsValidationMessage('');
+            syncWeightsPanelInputs();
+            applyScoringWeightsLive(true);
+        }
+
+        const WEIGHT_EDITOR_SCHEMA = [
+            {
+                key: 'wRoadPct',
+                title: '1. Tiếp cận mạng lưới ngõ',
+                submeta: 'Công thức S_ngõ & 7 trọng số con',
+                formula: 'S_ngõ = min(100, round(S_rộng × F_sâu) + Điểm_bù)',
+                step: 1, min: 0, max: 100, unit: '%',
+                subGroups: [
+                    {
+                        title: '1.1. Điểm cơ sở theo độ rộng cổ chai (S_rộng)',
+                        formula: 'Ràng buộc: Ngõ <2m ≤ 2–3.5m ≤ 3.5–5m ≤ ≥5m (0–100đ)',
+                        children: [
+                            { key: 'roadWidthScoreLt2', label: 'Ngõ hẹp < 2.0 m', hint: 'Mức điểm nguyên (bước 5đ)', min: 0, max: 100, step: 5, unit: 'đ' },
+                            { key: 'roadWidthScore2to35', label: 'Ngõ 2.0 – 3.5 m', hint: 'Mức điểm nguyên (bước 5đ)', min: 0, max: 100, step: 5, unit: 'đ' },
+                            { key: 'roadWidthScore35to5', label: 'Đường 3.5 – 5.0 m', hint: 'Mức điểm nguyên (bước 5đ)', min: 0, max: 100, step: 5, unit: 'đ' },
+                            { key: 'roadWidthScoreGe5', label: 'Đường lớn ≥ 5.0 m', hint: 'Mức điểm nguyên (bước 5đ)', min: 0, max: 100, step: 5, unit: 'đ' }
+                        ]
+                    },
+                    {
+                        title: '1.2. Hệ số suy giảm độ sâu & bù đắp (F_sâu, Điểm_bù)',
+                        formula: 'F_sâu = 1 - k·min(1, (d - d₀)/Δ) · Bù = (100 - S_cs)·(S_bình/100)·k_bù',
+                        children: [
+                            { key: 'roadAlleyDepthPenaltyMax', label: 'Trừ tối đa ngõ sâu (>20m)', hint: 'Tỷ lệ giảm (0.00 – 0.95)', min: 0, max: 0.95, step: 0.05, unit: 'hệ số' },
+                            { key: 'roadOffRoadPenaltyMax', label: 'Trừ tối đa cách đường (>25m)', hint: 'Tỷ lệ giảm (0.00 – 0.95)', min: 0, max: 0.95, step: 0.05, unit: 'hệ số' },
+                            { key: 'roadExtCompensationWeight', label: 'Hệ số bù bình tại chỗ', hint: 'Tỷ lệ bù (0.00 – 1.00)', min: 0, max: 1, step: 0.05, unit: 'hệ số' }
+                        ]
+                    }
+                ]
+            },
+            {
+                key: 'wWaterPct',
+                title: '2. Nguồn nước PCCC',
+                submeta: 'Công thức Gauss S_nước & 3 tham số',
+                formula: 'S_nước = min(100, Σ [Hiệu_suất × 100 × exp(-d² / (2·σ²))])',
+                step: 1, min: 0, max: 100, unit: '%',
+                subGroups: [
+                    {
+                        title: '2.1. Phạm vi & độ suy giảm theo khoảng cách',
+                        formula: 'Chỉ cộng nguồn trong phạm vi ≤ R_max (R_max ≥ σ_water)',
+                        children: [
+                            { key: 'sigmaWater', label: 'Bán kính Gauss σ_water', hint: 'Khoảng cách chuẩn (m)', min: 10, max: 300, step: 5, unit: 'm' },
+                            { key: 'waterMaxRadius', label: 'Phạm vi tính tối đa', hint: 'Giới hạn tìm nguồn nước (m)', min: 50, max: 1000, step: 10, unit: 'm' }
+                        ]
+                    },
+                    {
+                        title: '2.2. Hiệu suất nguồn nước thực địa',
+                        formula: 'Trụ bị PPGIS báo hỏng cách ≤20m nhân thêm hệ số hiệu suất',
+                        children: [
+                            { key: 'damagedHydrantEffectiveness', label: 'Hiệu suất trụ hỏng PPGIS', hint: 'Tỷ lệ còn lại (0.00 – 1.00)', min: 0, max: 1, step: 0.05, unit: 'hệ số' }
+                        ]
+                    }
+                ]
+            },
+            {
+                key: 'wFireStationPct',
+                title: '3. Trạm cứu hỏa & T(x,t)',
+                submeta: 'Công thức tiếp cận 2 chặng & 15 tham số',
+                formula: 'T(x,t) = T_cb + 60·d₁/(v₁·α(t)) + 60·d₂/(v₂·β₁·β₂)',
+                step: 1, min: 0, max: 100, unit: '%',
+                subGroups: [
+                    {
+                        title: '3.1. Thời gian chuẩn bị & vận tốc (T_cb, v₁, v₂)',
+                        formula: 'T_xe = 60·d₁/(v₁·α) · T_ngõ = 60·d₂/(v₂·β₁·β₂)',
+                        children: [
+                            { key: 'txTurnoutMin', label: 'Thời gian xuất xe chuẩn bị', hint: 'Cộng cố định (phút)', min: 0, max: 10, step: 0.1, unit: 'phút' },
+                            { key: 'txV1', label: 'Tốc độ xe đường lớn v₁', hint: 'Vận tốc lý tưởng (km/h)', min: 5, max: 100, step: 1, unit: 'km/h' },
+                            { key: 'txV2', label: 'Tốc độ chạy bộ ngõ v₂', hint: 'Vận tốc tác chiến (km/h)', min: 1, max: 20, step: 0.2, unit: 'km/h' }
+                        ]
+                    },
+                    {
+                        title: '3.2. Hệ số giao thông α(t) theo giờ thực',
+                        formula: 'Ràng buộc: Cao điểm ≤ Ban ngày ≤ Chuyển giao ≤ Đêm',
+                        children: [
+                            { key: 'alphaPeak', label: 'Cao điểm (7-9h, 16h30-19h30)', hint: 'Hệ số lưu thông (0.10 – 1.00)', min: 0.1, max: 1, step: 0.05, unit: 'α' },
+                            { key: 'alphaDay', label: 'Ban ngày (9h-16h30)', hint: 'Hệ số lưu thông (0.10 – 1.00)', min: 0.1, max: 1, step: 0.05, unit: 'α' },
+                            { key: 'alphaShoulder', label: 'Chuyển giao (6-7h, 19h30-22h)', hint: 'Hệ số lưu thông (0.10 – 1.00)', min: 0.1, max: 1, step: 0.05, unit: 'α' },
+                            { key: 'alphaNight', label: 'Đêm khuya (22h-6h)', hint: 'Hệ số lưu thông (0.10 – 1.00)', min: 0.1, max: 1, step: 0.05, unit: 'α' }
+                        ]
+                    },
+                    {
+                        title: '3.3. Hệ số cản trở ngõ β₁, β₂ (Chặng 2)',
+                        formula: 'β₂ = max(0.1, 1 - P_vật_cản - P_dây_điện) · β = β₁ × β₂',
+                        children: [
+                            { key: 'beta1Wide', label: 'β₁ khi ngõ w ≥ 2.0 m', hint: 'Ngõ trung bình (≥ β₁ hẹp)', min: 0.1, max: 1, step: 0.05, unit: 'β₁' },
+                            { key: 'beta1Narrow', label: 'β₁ khi ngõ w < 2.0 m', hint: 'Ngõ siêu hẹp (0.10 – 1.00)', min: 0.1, max: 1, step: 0.05, unit: 'β₁' },
+                            { key: 'beta2ObstaclePenalty', label: 'Mức trừ β₂ có vật cản ngõ', hint: 'Tổng 2 mức trừ ≤ 0.90', min: 0, max: 0.8, step: 0.05, unit: 'trừ' },
+                            { key: 'beta2WirePenalty', label: 'Mức trừ β₂ có dây điện', hint: 'Tổng 2 mức trừ ≤ 0.90', min: 0, max: 0.8, step: 0.05, unit: 'trừ' }
+                        ]
+                    },
+                    {
+                        title: '3.4. Quy đổi T(x,t) ra điểm Trạm cứu hỏa',
+                        formula: 'Ràng buộc giảm dần: ≤5p ≥ ≤8p ≥ ≤12p ≥ >12p',
+                        children: [
+                            { key: 'txScoreLe5', label: 'Điểm khi T ≤ 5 phút', hint: 'Mức điểm (0 – 100đ)', min: 0, max: 100, step: 5, unit: 'đ' },
+                            { key: 'txScoreLe8', label: 'Điểm khi 5 < T ≤ 8 phút', hint: 'Mức điểm (0 – 100đ)', min: 0, max: 100, step: 5, unit: 'đ' },
+                            { key: 'txScoreLe12', label: 'Điểm khi 8 < T ≤ 12 phút', hint: 'Mức điểm (0 – 100đ)', min: 0, max: 100, step: 5, unit: 'đ' },
+                            { key: 'txScoreGt12', label: 'Điểm khi T > 12 phút', hint: 'Mức điểm (0 – 100đ)', min: 0, max: 100, step: 5, unit: 'đ' }
+                        ]
+                    }
+                ]
+            },
+            {
+                key: 'wExtinguisherPct',
+                title: '4. Bình PCCC công cộng & PPGIS',
+                submeta: 'Công thức Gauss S_bình & 4 tham số',
+                formula: 'S_bình = min(100, Σ [w_nguồn × 100 × exp(-d² / (2·σ²))])',
+                step: 1, min: 0, max: 100, unit: '%',
+                subGroups: [
+                    {
+                        title: '4.1. Phạm vi & bán kính Gauss',
+                        formula: 'Chỉ cộng bình trong phạm vi ≤ R_max (R_max ≥ σ_ext)',
+                        children: [
+                            { key: 'sigmaExt', label: 'Bán kính Gauss σ_ext', hint: 'Khoảng cách chuẩn (m)', min: 5, max: 150, step: 5, unit: 'm' },
+                            { key: 'extMaxRadius', label: 'Phạm vi tính tối đa', hint: 'Giới hạn tìm bình PCCC (m)', min: 20, max: 500, step: 10, unit: 'm' }
+                        ]
+                    },
+                    {
+                        title: '4.2. Trọng số đóng góp từng loại nguồn',
+                        formula: 'S_bình = min(100, Σ(G_trạm × w_trạm) + Σ(G_PPGIS × w_PPGIS))',
+                        children: [
+                            { key: 'extStationWeight', label: 'Hệ số bình trạm cố định', hint: 'Hệ số nhân (0.0 – 3.0)', min: 0, max: 3, step: 0.1, unit: 'hệ số' },
+                            { key: 'extPPGISWeight', label: 'Hệ số bình PPGIS tổ liên gia', hint: 'Hệ số nhân (0.0 – 3.0)', min: 0, max: 3, step: 0.1, unit: 'hệ số' }
+                        ]
+                    }
+                ]
+            },
+            {
+                key: 'wHospitalPct',
+                title: '5. Bệnh viện / Cơ sở y tế',
+                submeta: 'Ngưỡng khoảng cách & 5 tham số',
+                formula: 'd ≤ d_gần → S_gần | d ≤ d_tb → S_tb | d > d_tb → S_xa',
+                step: 1, min: 0, max: 100, unit: '%',
+                subGroups: [
+                    {
+                        title: '5.1. Ngưỡng cự ly & mức điểm tương ứng',
+                        formula: 'Ràng buộc: d_gần < d_tb và S_gần ≥ S_tb ≥ S_xa',
+                        children: [
+                            { key: 'hospitalThreshNearKm', label: 'Ngưỡng khoảng cách gần', hint: 'Cự ly tuyến đường (km)', min: 0.5, max: 20, step: 0.5, unit: 'km' },
+                            { key: 'hospitalScoreNear', label: 'Điểm mức gần', hint: 'Mức điểm (0 – 100đ)', min: 0, max: 100, step: 5, unit: 'đ' },
+                            { key: 'hospitalThreshMidKm', label: 'Ngưỡng khoảng cách TB', hint: 'Cự ly tuyến đường (km)', min: 1, max: 30, step: 0.5, unit: 'km' },
+                            { key: 'hospitalScoreMid', label: 'Điểm mức trung bình', hint: 'Mức điểm (0 – 100đ)', min: 0, max: 100, step: 5, unit: 'đ' },
+                            { key: 'hospitalScoreFar', label: 'Điểm mức xa', hint: 'Mức điểm (0 – 100đ)', min: 0, max: 100, step: 5, unit: 'đ' }
+                        ]
+                    }
+                ]
+            }
+        ];
+
+        const PENALTY_EDITOR_GROUPS = [
+            {
+                title: '2.1. Rủi ro lưới điện / trạm biến áp',
+                formula: 'F_điện = max(Sàn, Π min(1, Tâm + Hồi_phục × d/R))',
+                children: [
+                    { key: 'ppgisElectricRadius', label: 'Bán kính ảnh hưởng', hint: 'Khoảng cách (m)', min: 5, max: 150, step: 5, unit: 'm' },
+                    { key: 'ppgisElectricMinMult', label: 'Hệ số nhân tại tâm (0m)', hint: 'Tâm + hồi phục ≤ 1.0', min: 0.1, max: 1, step: 0.05, unit: 'nhân' },
+                    { key: 'ppgisElectricSlope', label: 'Độ hồi phục tới biên', hint: 'Cộng theo d/R', min: 0, max: 0.8, step: 0.01, unit: 'cộng' },
+                    { key: 'ppgisElectricFloor', label: 'Sàn tối thiểu cộng dồn', hint: 'Sàn ≤ hệ số tâm', min: 0.1, max: 1, step: 0.05, unit: 'sàn' }
+                ]
+            },
+            {
+                title: '2.2. Vật cản ngõ hẹp PPGIS',
+                formula: 'F_vật_cản = max(Sàn, Π min(1, Tâm + Hồi_phục × d/R))',
+                children: [
+                    { key: 'ppgisObstacleRadius', label: 'Bán kính ảnh hưởng', hint: 'Khoảng cách (m)', min: 5, max: 150, step: 5, unit: 'm' },
+                    { key: 'ppgisObstacleMinMult', label: 'Hệ số nhân tại tâm (0m)', hint: 'Tâm + hồi phục ≤ 1.0', min: 0.1, max: 1, step: 0.05, unit: 'nhân' },
+                    { key: 'ppgisObstacleSlope', label: 'Độ hồi phục tới biên', hint: 'Cộng theo d/R', min: 0, max: 0.8, step: 0.01, unit: 'cộng' },
+                    { key: 'ppgisObstacleFloor', label: 'Sàn tối thiểu cộng dồn', hint: 'Sàn ≤ hệ số tâm', min: 0.1, max: 1, step: 0.05, unit: 'sàn' }
+                ]
+            },
+            {
+                title: '2.3. Trụ / Họng nước hỏng PPGIS',
+                formula: 'F_trụ_hỏng = max(Sàn, Π min(1, Tâm + Hồi_phục × d/R))',
+                children: [
+                    { key: 'ppgisHydrantRadius', label: 'Bán kính ảnh hưởng', hint: 'Khoảng cách (m)', min: 5, max: 150, step: 5, unit: 'm' },
+                    { key: 'ppgisHydrantMinMult', label: 'Hệ số nhân tại tâm (0m)', hint: 'Tâm + hồi phục ≤ 1.0', min: 0.1, max: 1, step: 0.05, unit: 'nhân' },
+                    { key: 'ppgisHydrantSlope', label: 'Độ hồi phục tới biên', hint: 'Cộng theo d/R', min: 0, max: 0.8, step: 0.01, unit: 'cộng' },
+                    { key: 'ppgisHydrantFloor', label: 'Sàn tối thiểu cộng dồn', hint: 'Sàn ≤ hệ số tâm', min: 0.1, max: 1, step: 0.05, unit: 'sàn' }
+                ]
+            },
+            {
+                title: '2.4. Phạt kép ngõ hẹp & sàn tổng',
+                formula: 'Áp dụng khi ngõ w < 2.0m & bình PCCC < 40đ',
+                children: [
+                    { key: 'narrowNoExtFactor', label: 'Ngõ < 2m thiếu bình (<40đ)', hint: 'Hệ số nhân (0.10 – 1.00)', min: 0.1, max: 1, step: 0.05, unit: 'nhân' },
+                    { key: 'minTotalPenaltyFactor', label: 'Sàn hệ số phạt tổng tối thiểu', hint: 'Giới hạn đáy (0.05 – 1.00)', min: 0.05, max: 1, step: 0.05, unit: 'sàn' }
+                ]
+            }
+        ];
+
+        const TIER_EDITOR_FIELDS = [
+            { key: 'tier1Min', label: 'Cấp I (Rất an toàn) từ', hint: 'Cấp I > Cấp II > Cấp III', min: 3, max: 100, step: 1, unit: 'đ' },
+            { key: 'tier2Min', label: 'Cấp II (An toàn khá) từ', hint: 'Khoảng giữa Cấp I và III', min: 2, max: 99, step: 1, unit: 'đ' },
+            { key: 'tier3Min', label: 'Cấp III (Trung bình) từ', hint: 'Dưới mức này là Cấp IV', min: 1, max: 98, step: 1, unit: 'đ' }
+        ];
+
+        function buildWeightsEditorHTML() {
+            const w = getScoringWeights();
+
+            const renderLeafRow = (ch) => `
+                <div class="weight-leaf-row">
+                    <div class="weight-row-label">
+                        <span>${ch.label}</span>
+                        ${ch.hint ? `<span class="weight-row-hint">${ch.hint}</span>` : ''}
+                    </div>
+                    <div class="stepper-wrap">
+                        <button type="button" class="stepper-btn" data-step-key="${ch.key}" data-step-dir="-1" title="Giảm">−</button>
+                        <input type="number" class="weight-num-input" data-weight-key="${ch.key}" min="${ch.min}" max="${ch.max}" step="${ch.step}" value="${w[ch.key]}" />
+                        <button type="button" class="stepper-btn" data-step-key="${ch.key}" data-step-dir="1" title="Tăng">+</button>
+                        <span class="weight-unit">${ch.unit}</span>
+                    </div>
+                </div>
+            `;
+
+            const ahpNodesHtml = WEIGHT_EDITOR_SCHEMA.map(grp => `
+                <div class="tree-node level-2" data-tree-node>
+                    <div class="tree-node-header">
+                        <button type="button" class="tree-toggle-btn" data-tree-toggle>
+                            <span class="tree-caret">▸</span>
+                            <div>
+                                <div class="tree-node-title">${grp.title}</div>
+                                <div class="tree-node-meta">${grp.submeta}</div>
+                            </div>
+                        </button>
+                        <div class="stepper-wrap">
+                            <button type="button" class="lock-btn" data-lock-key="${grp.key}" title="Khóa/Mở khóa khi bù trừ 100%">🔓</button>
+                            <button type="button" class="stepper-btn" data-step-key="${grp.key}" data-step-dir="-1" title="Giảm 1%">−</button>
+                            <input type="number" class="weight-num-input" data-weight-key="${grp.key}" min="${grp.min}" max="${grp.max}" step="${grp.step}" value="${w[grp.key]}" />
+                            <button type="button" class="stepper-btn" data-step-key="${grp.key}" data-step-dir="1" title="Tăng 1%">+</button>
+                            <span class="weight-unit">%</span>
+                        </div>
+                    </div>
+                    <div class="tree-children">
+                        <div class="tree-formula-box">
+                            <span class="tree-formula-label">Công thức tính tiêu chí:</span>
+                            ${grp.formula}
+                        </div>
+                        ${grp.subGroups.map(sg => `
+                            <div class="tree-node level-2" data-tree-node>
+                                <div class="tree-node-header">
+                                    <button type="button" class="tree-toggle-btn" data-tree-toggle>
+                                        <span class="tree-caret">▸</span>
+                                        <div>
+                                            <div class="tree-node-title">${sg.title}</div>
+                                            <div class="tree-node-meta">${sg.children.length} tham số điều chỉnh</div>
+                                        </div>
+                                    </button>
+                                </div>
+                                <div class="tree-children">
+                                    <div class="tree-formula-box">
+                                        <span class="tree-formula-label">Quy tắc &amp; Công thức:</span>
+                                        ${sg.formula}
+                                    </div>
+                                    ${sg.children.map(renderLeafRow).join('')}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+
+            const penaltyNodesHtml = PENALTY_EDITOR_GROUPS.map(grp => `
+                <div class="tree-node level-2" data-tree-node>
+                    <div class="tree-node-header">
+                        <button type="button" class="tree-toggle-btn" data-tree-toggle>
+                            <span class="tree-caret">▸</span>
+                            <div>
+                                <div class="tree-node-title">${grp.title}</div>
+                                <div class="tree-node-meta">${grp.children.length} tham số phạt</div>
+                            </div>
+                        </button>
+                    </div>
+                    <div class="tree-children">
+                        <div class="tree-formula-box">
+                            <span class="tree-formula-label">Công thức hệ số phạt:</span>
+                            ${grp.formula}
+                        </div>
+                        ${grp.children.map(renderLeafRow).join('')}
+                    </div>
+                </div>
+            `).join('');
+
+            return `
+                <div class="weights-scroll-body">
+                    <div class="tree-node level-0 is-open" data-tree-node>
+                        <div class="tree-node-header">
+                            <button type="button" class="tree-toggle-btn" data-tree-toggle>
+                                <span class="tree-caret">▸</span>
+                                <div>
+                                    <div class="tree-node-title">Điểm An Toàn PCCC Tổng Hợp (0 – 100đ)</div>
+                                    <div class="tree-node-meta">Bấm vào từng nhánh để mở rộng công thức &amp; trọng số con</div>
+                                </div>
+                            </button>
+                        </div>
+                        <div class="tree-children">
+                            <div class="tree-formula-box">
+                                <span class="tree-formula-label">Công thức tổng quát:</span>
+                                Điểm cuối = clamp(0, 100, round(Điểm thô × Hệ số phạt tổng))
+                            </div>
+
+                            <div class="tree-node level-1 is-open" data-tree-node>
+                                <div class="tree-node-header">
+                                    <button type="button" class="tree-toggle-btn" data-tree-toggle>
+                                        <span class="tree-caret">▸</span>
+                                        <div>
+                                            <div class="tree-node-title">Nhánh 1. Trọng số thành phần (5 tiêu chí = 100%)</div>
+                                            <div class="tree-node-meta">Bấm vào từng tiêu chí để chỉnh % và mở trọng số con</div>
+                                        </div>
+                                    </button>
+                                </div>
+                                <div class="tree-children">
+                                    <div class="tree-formula-box">
+                                        <span class="tree-formula-label">Hàm tính Điểm thô:</span>
+                                        Điểm thô = Σ(S_i × w_i/100) · Ràng buộc: w₁+w₂+w₃+w₄+w₅ = 100%
+                                    </div>
+                                    <div class="ahp-balance-bar">
+                                        <label class="ahp-autobalance-label">
+                                            <input type="checkbox" id="ahpAutoBalanceChk" checked />
+                                            <span>Tự bù trừ giữ tổng 100%</span>
+                                        </label>
+                                        <div style="display:flex;align-items:center;gap:6px;">
+                                            <span id="weightsAhpSumReadout" class="weights-sum-readout">Tổng: 100% ✓</span>
+                                            <button type="button" id="weightsNormalizeBtn" class="weights-normalize-btn" style="display:none;">Cân bằng 100%</button>
+                                        </div>
+                                    </div>
+                                    ${ahpNodesHtml}
+                                </div>
+                            </div>
+
+                            <div class="tree-node level-1" data-tree-node>
+                                <div class="tree-node-header">
+                                    <button type="button" class="tree-toggle-btn" data-tree-toggle>
+                                        <span class="tree-caret">▸</span>
+                                        <div>
+                                            <div class="tree-node-title">Nhánh 2. Hệ số phạt rủi ro (PPGIS &amp; Ngõ hẹp)</div>
+                                            <div class="tree-node-meta">4 nhóm phạt nhân dồn (lưới điện, vật cản, trụ hỏng, ngõ hẹp)</div>
+                                        </div>
+                                    </button>
+                                </div>
+                                <div class="tree-children">
+                                    <div class="tree-formula-box">
+                                        <span class="tree-formula-label">Hàm tính Hệ số phạt tổng:</span>
+                                        F_phạt = max(Sàn_tổng, F_điện × F_vật_cản × F_trụ_hỏng × F_ngõ_hẹp)
+                                    </div>
+                                    ${penaltyNodesHtml}
+                                </div>
+                            </div>
+
+                            <div class="tree-node level-1" data-tree-node>
+                                <div class="tree-node-header">
+                                    <button type="button" class="tree-toggle-btn" data-tree-toggle>
+                                        <span class="tree-caret">▸</span>
+                                        <div>
+                                            <div class="tree-node-title">Nhánh 3. Ngưỡng phân cấp an toàn (Cấp I – IV)</div>
+                                            <div class="tree-node-meta">3 ngưỡng phân loại mức độ an toàn</div>
+                                        </div>
+                                    </button>
+                                </div>
+                                <div class="tree-children">
+                                    <div class="tree-formula-box">
+                                        <span class="tree-formula-label">Quy tắc phân cấp:</span>
+                                        ≥ Cấp I: Rất an toàn | ≥ Cấp II: Khá | ≥ Cấp III: TB | &lt; Cấp III: Nguy cơ cao
+                                    </div>
+                                    ${TIER_EDITOR_FIELDS.map(renderLeafRow).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div id="weightsValidationMsg" class="weights-validation-msg"></div>
+                <div class="weights-footer">
+                    <button type="button" id="weightsResetBtn" class="weights-btn-secondary">Mặc định</button>
+                    <button type="button" id="weightsApplyBtn" class="weights-btn-primary">Áp dụng &amp; Tính lại</button>
+                </div>
+            `;
+        }
+
         (function setupCollapsibleLayerControl() {
             const lcContainer = layersControl.getContainer();
             if (!lcContainer) return;
@@ -1130,8 +2374,8 @@
             toggleBtn.type = 'button';
             toggleBtn.id = 'layersCircleToggleBtn';
             toggleBtn.className = 'layers-circle-btn';
-            toggleBtn.title = 'Tùy chọn hiển thị lớp bản đồ';
-            toggleBtn.setAttribute('aria-label', 'Tùy chọn hiển thị lớp bản đồ');
+            toggleBtn.title = 'Tùy chọn hiển thị & Trọng số';
+            toggleBtn.setAttribute('aria-label', 'Tùy chọn hiển thị và trọng số');
             toggleBtn.setAttribute('aria-expanded', 'false');
             toggleBtn.innerHTML = `
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1144,14 +2388,173 @@
 
             const listSection = lcContainer.querySelector('.leaflet-control-layers-list');
             if (listSection) {
+                listSection.addEventListener('submit', (e) => e.preventDefault());
+
                 const header = document.createElement('div');
                 header.className = 'layers-panel-header';
                 header.innerHTML = `
-                    <span>🗂️ Tùy chọn hiển thị</span>
+                    <div class="layers-tab-bar" role="tablist">
+                        <button type="button" class="layers-tab-btn active" id="tabLayersOverlayBtn" role="tab" aria-selected="true">Lớp bản đồ</button>
+                        <button type="button" class="layers-tab-btn" id="tabWeightsConfigBtn" role="tab" aria-selected="false">Trọng số PCCC</button>
+                    </div>
                     <button type="button" class="layers-panel-close" title="Thu gọn">✕</button>
                 `;
                 listSection.insertBefore(header, listSection.firstChild);
+
+                const weightsRoot = document.createElement('div');
+                weightsRoot.id = 'weightsConfigPanel';
+                weightsRoot.className = 'weights-panel-root';
+                weightsRoot.innerHTML = buildWeightsEditorHTML();
+                listSection.appendChild(weightsRoot);
+
+                const overlaysBox = listSection.querySelector('.leaflet-control-layers-overlays');
+                const tabLayersBtn = header.querySelector('#tabLayersOverlayBtn');
+                const tabWeightsBtn = header.querySelector('#tabWeightsConfigBtn');
                 const closeBtn = header.querySelector('.layers-panel-close');
+
+                function switchLayerPanelTab(tabName) {
+                    const isWeights = tabName === 'weights';
+                    lcContainer.classList.toggle('is-weights-tab', isWeights);
+                    if (tabLayersBtn) {
+                        tabLayersBtn.classList.toggle('active', !isWeights);
+                        tabLayersBtn.setAttribute('aria-selected', isWeights ? 'false' : 'true');
+                    }
+                    if (tabWeightsBtn) {
+                        tabWeightsBtn.classList.toggle('active', isWeights);
+                        tabWeightsBtn.setAttribute('aria-selected', isWeights ? 'true' : 'false');
+                    }
+                    if (overlaysBox) overlaysBox.style.display = isWeights ? 'none' : 'flex';
+                    weightsRoot.classList.toggle('active', isWeights);
+                }
+
+                if (tabLayersBtn) tabLayersBtn.addEventListener('click', (e) => { e.stopPropagation(); switchLayerPanelTab('layers'); });
+                if (tabWeightsBtn) tabWeightsBtn.addEventListener('click', (e) => { e.stopPropagation(); switchLayerPanelTab('weights'); });
+
+                // Mở / thu gọn từng cấp trong cây trọng số
+                weightsRoot.querySelectorAll('[data-tree-toggle]').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const node = btn.closest('[data-tree-node]');
+                        if (node) node.classList.toggle('is-open');
+                    });
+                });
+
+                // Khóa / mở khóa tiêu chí AHP khi tự bù trừ 100%
+                weightsRoot.querySelectorAll('[data-lock-key]').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const key = btn.getAttribute('data-lock-key');
+                        const nextLocked = !window.lockedAhpKeys[key];
+                        window.lockedAhpKeys[key] = nextLocked;
+                        btn.classList.toggle('is-locked', nextLocked);
+                        btn.textContent = nextLocked ? '🔒' : '🔓';
+                        setWeightsValidationMessage('');
+                    });
+                });
+
+                const autoBalChk = weightsRoot.querySelector('#ahpAutoBalanceChk');
+                if (autoBalChk) {
+                    autoBalChk.addEventListener('change', (e) => {
+                        window.ahpAutoBalance = !!e.target.checked;
+                        if (window.ahpAutoBalance && !isAhpSumValid()) {
+                            normalizeAhpWeights();
+                        }
+                    });
+                }
+
+                const commitWeightChange = (key, rawVal) => {
+                    const inp = weightsRoot.querySelector(`[data-weight-key="${key}"]`);
+                    if (!inp) return;
+                    let val = parseFloat(rawVal);
+                    if (isNaN(val) || !isFinite(val)) return;
+                    const minAttr = parseFloat(inp.getAttribute('min'));
+                    const maxAttr = parseFloat(inp.getAttribute('max'));
+                    const stepAttr = parseFloat(inp.getAttribute('step'));
+                    if (!isNaN(minAttr)) val = Math.max(minAttr, val);
+                    if (!isNaN(maxAttr)) val = Math.min(maxAttr, val);
+                    if (!isNaN(stepAttr) && stepAttr < 1) {
+                        val = Math.round(val * 100) / 100;
+                    } else if (stepAttr >= 1) {
+                        val = Math.round(val * 10) / 10;
+                    }
+
+                    if (AHP_KEYS.includes(key)) {
+                        adjustAhpWeight(key, val);
+                    } else {
+                        window.scoringWeights[key] = val;
+                        enforceCrossFieldConstraints(key);
+                        syncWeightsPanelInputs();
+                        applyScoringWeightsLive(false);
+                    }
+                };
+
+                weightsRoot.querySelectorAll('[data-step-key]').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const key = btn.getAttribute('data-step-key');
+                        const dir = parseFloat(btn.getAttribute('data-step-dir')) || 1;
+                        const inp = weightsRoot.querySelector(`[data-weight-key="${key}"]`);
+                        if (!inp) return;
+                        const step = parseFloat(inp.getAttribute('step')) || 1;
+                        const cur = parseFloat(window.scoringWeights[key]) || 0;
+                        commitWeightChange(key, cur + dir * step);
+                    });
+                });
+
+                weightsRoot.querySelectorAll('[data-weight-key]').forEach(inp => {
+                    inp.addEventListener('input', () => {
+                        const key = inp.getAttribute('data-weight-key');
+                        const val = parseFloat(inp.value);
+                        if (isNaN(val) || !isFinite(val)) return;
+                        if (AHP_KEYS.includes(key) && !window.ahpAutoBalance) {
+                            window.scoringWeights[key] = Math.max(0, Math.min(100, Math.round(val * 10) / 10));
+                            const sum = getAhpWeightsSum();
+                            const diff = Math.round((100 - sum) * 10) / 10;
+                            if (Math.abs(diff) < 0.05) {
+                                setWeightsValidationMessage('');
+                                applyScoringWeightsLive(false);
+                            } else {
+                                setWeightsValidationMessage(
+                                    diff > 0
+                                        ? `Tổng 5 trọng số phải bằng 100% (hiện tại ${sum}%, cần thêm +${diff}%).`
+                                        : `Tổng 5 trọng số phải bằng 100% (hiện tại ${sum}%, cần bớt ${Math.abs(diff)}%).`
+                                );
+                                updateWeightsSumBadge();
+                            }
+                        }
+                    });
+                    inp.addEventListener('change', () => {
+                        const key = inp.getAttribute('data-weight-key');
+                        if (inp.value === '' || isNaN(parseFloat(inp.value))) {
+                            inp.value = window.scoringWeights[key];
+                        } else {
+                            commitWeightChange(key, inp.value);
+                        }
+                    });
+                });
+
+                const normBtn = weightsRoot.querySelector('#weightsNormalizeBtn');
+                if (normBtn) normBtn.addEventListener('click', (e) => { e.stopPropagation(); normalizeAhpWeights(); });
+
+                const resetBtn = weightsRoot.querySelector('#weightsResetBtn');
+                if (resetBtn) resetBtn.addEventListener('click', (e) => { e.stopPropagation(); resetScoringWeightsToDefault(); });
+
+                const applyBtn = weightsRoot.querySelector('#weightsApplyBtn');
+                if (applyBtn) {
+                    applyBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        if (!isAhpSumValid()) {
+                            const sum = getAhpWeightsSum();
+                            setWeightsValidationMessage(`Không thể áp dụng: tổng 5 trọng số phải bằng đúng 100% (hiện tại: ${sum}%).`);
+                            return;
+                        }
+                        setWeightsValidationMessage('');
+                        applyScoringWeightsLive(true);
+                    });
+                }
+
+                updateWeightsSumBadge();
+
                 if (closeBtn) {
                     closeBtn.addEventListener('click', (e) => {
                         e.stopPropagation();
@@ -1416,7 +2819,7 @@
         }
 
         function buildUnifiedRoadNetwork(geojsonFeatures, roadsList, ppgisList, pointsList, regionsList) {
-            const SNAP_DB_TO_NET_M = 18.0;
+            const SNAP_DB_TO_NET_M = 22.0;
             const SNAP_GEO_GAP_M = 8.0;
             const OBSTACLE_ROAD_DIST_M = 15.0;
 
@@ -1834,6 +3237,68 @@
                         });
                         registerEdgeInGrid(eIdxFinal);
                     }
+
+                    // Hàn gắn thêm các nút/đầu ngõ lân cận (<= 14m) nằm sát thân đoạn DB mới vẽ mà chưa nối vào
+                    const nearbyWeldPadDeg = (14.0 / 110574) * 1.4;
+                    const weldCandNodes = nodeGrid.queryBox(
+                        Math.min(pU.lat, pV.lat) - nearbyWeldPadDeg,
+                        Math.max(pU.lat, pV.lat) + nearbyWeldPadDeg,
+                        Math.min(pU.lng, pV.lng) - nearbyWeldPadDeg,
+                        Math.max(pU.lng, pV.lng) + nearbyWeldPadDeg
+                    );
+                    for (let wn = 0; wn < weldCandNodes.length; wn++) {
+                        const candNid = weldCandNodes[wn];
+                        if (candNid === u || candNid === v) continue;
+                        // Bỏ qua nút đã có cạnh nối trực tiếp tới đoạn của chính roadId này
+                        const proj = projectPointToSegment(nodes[candNid], pU, pV);
+                        if (proj.distance > 14.0 || proj.distance < 0.8) continue;
+                        // Kiểm tra nút candNid đã kết nối rất gần tới u hoặc v chưa
+                        if (metersBetween(nodes[candNid], pU) <= 3.0 || metersBetween(nodes[candNid], pV) <= 3.0) continue;
+                        // Tìm cạnh DB đang active chứa đoạn gần candNid nhất thuộc roadId hiện tại
+                        const nearSegCands = edgeGrid.queryBox(
+                            nodes[candNid].lat - nearbyWeldPadDeg,
+                            nodes[candNid].lat + nearbyWeldPadDeg,
+                            nodes[candNid].lng - nearbyWeldPadDeg,
+                            nodes[candNid].lng + nearbyWeldPadDeg
+                        );
+                        let targetDbEdgeIdx = -1;
+                        let targetDbProj = null;
+                        let minDbEdgeDist = 14.0;
+                        let alreadyLinked = false;
+                        for (let sc = 0; sc < nearSegCands.length; sc++) {
+                            const seIdx = nearSegCands[sc];
+                            const se = rawEdges[seIdx];
+                            if (!se || !se.active) continue;
+                            if ((se.u === candNid && (se.v === u || se.v === v)) || (se.v === candNid && (se.u === u || se.u === v))) {
+                                alreadyLinked = true;
+                                break;
+                            }
+                            if (se.roadId !== roadId) continue;
+                            const sProj = projectPointToSegment(nodes[candNid], nodes[se.u], nodes[se.v]);
+                            if (sProj.distance < minDbEdgeDist) {
+                                minDbEdgeDist = sProj.distance;
+                                targetDbEdgeIdx = seIdx;
+                                targetDbProj = sProj;
+                            }
+                        }
+                        if (!alreadyLinked && targetDbEdgeIdx !== -1 && targetDbProj) {
+                            const midWeld = splitEdgeAt(targetDbEdgeIdx, targetDbProj.projLat, targetDbProj.projLng, 'db');
+                            if (midWeld !== -1 && midWeld !== candNid) {
+                                const linkIdx = rawEdges.length;
+                                rawEdges.push({
+                                    u: candNid,
+                                    v: midWeld,
+                                    roadId: roadId + '_weld',
+                                    roadName,
+                                    rawWidth,
+                                    source: 'db',
+                                    highway: 'db_connector',
+                                    active: true
+                                });
+                                registerEdgeInGrid(linkIdx);
+                            }
+                        }
+                    }
                 }
             });
 
@@ -2106,19 +3571,22 @@
             const waterPoints = points.filter(p => p && p.category === 'water_point');
             waterPoints.forEach((wp, idx) => {
                 const snap = snapToNet(wp.lat, wp.lng, MAX_SNAP_TO_ROAD_M);
-                let effectiveness = 1.0;
+                let isDamagedHydrant = false;
                 for (let d = 0; d < ppgisDamagedHydrants.length; d++) {
                     if (metersBetween(wp, ppgisDamagedHydrants[d]) <= 20) {
-                        effectiveness = 0.25;
+                        isDamagedHydrant = true;
                         break;
                     }
                 }
+                const wCfg = getScoringWeights();
+                const effectiveness = isDamagedHydrant ? wCfg.damagedHydrantEffectiveness : 1.0;
                 waterSources.push({
                     id: wp.id || ('wp_' + idx),
                     name: wp.name || 'Điểm cấp nước',
                     type: 'water_point',
                     lat: wp.lat,
                     lng: wp.lng,
+                    isDamagedHydrant,
                     effectiveness,
                     anchors: snap ? [snap] : [],
                     offNetwork: !snap
@@ -2137,7 +3605,7 @@
                     const snapA = snapToNet(a.lat, a.lng, MAX_SNAP_TO_ROAD_M);
                     if (snapA) anchors.push({ ...snapA, targetLat: a.lat, targetLng: a.lng });
                     const segM = metersBetween(a, b);
-                    const steps = Math.min(8, Math.floor(segM / 45));
+                    const steps = Math.min(16, Math.floor(segM / 25));
                     for (let s = 1; s <= steps; s++) {
                         const frac = s / (steps + 1);
                         const mLat = a.lat + frac * (b.lat - a.lat);
@@ -2343,6 +3811,13 @@
             const nodeExtList = Array.from({ length: nCount }, () => null);
             extSources.forEach((es, idx) => { if (es.snap) runBoundedContrib([es.snap], 160, nodeExtList, idx); });
 
+            let dbEdgeCount = 0;
+            let geoEdgeCount = 0;
+            for (let i = 0; i < edges.length; i++) {
+                if (edges[i].source === 'db') dbEdgeCount++;
+                else geoEdgeCount++;
+            }
+
             return {
                 nodes,
                 edges,
@@ -2363,7 +3838,14 @@
                 nodeFireAnyDist,
                 nodeHospitalDist,
                 nodeWaterList,
-                nodeExtList
+                nodeExtList,
+                networkStats: {
+                    totalNodes: nCount,
+                    totalEdges: edges.length,
+                    geoEdgeCount,
+                    dbEdgeCount,
+                    dbRoadCount: (roadsList || []).length
+                }
             };
         }
 
@@ -2373,6 +3855,9 @@
             const roads = isFirebaseConnected ? (window.cachedRoads || []) : getFromLocalStorage('roads');
             const ppgis = isFirebaseConnected ? (window.cachedPPGIS || []) : getFromLocalStorage('ppgis');
             window.roadNetworkCache = buildUnifiedRoadNetwork(window.geoJsonFeatures || [], roads, ppgis, points, regions);
+            if (typeof window.autoRefreshActiveScoreRoutes === 'function') {
+                window.autoRefreshActiveScoreRoutes();
+            }
         }
 
         function snapNewRoadEndpointsToNetwork(pts) {
@@ -3034,7 +4519,7 @@
 
         async function fetchOSRMCarRoute(lat1, lng1, lat2, lng2) {
             const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-            const timerId = controller ? setTimeout(() => controller.abort(), 4500) : null;
+            const timerId = controller ? setTimeout(() => controller.abort(), 5500) : null;
             try {
                 const url = `https://routing.openstreetmap.de/routed-car/route/v1/driving/${lng1},${lat1};${lng2},${lat2}?overview=full&geometries=geojson&alternatives=true`;
                 const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
@@ -3042,20 +4527,25 @@
                 const data = await res.json();
                 if (!data || !data.routes || data.routes.length === 0) return null;
 
-                let bestRoute = data.routes[0];
-                for (let i = 1; i < data.routes.length; i++) {
-                    if (data.routes[i].distance < bestRoute.distance) {
-                        bestRoute = data.routes[i];
-                    }
+                const parsedRoutes = [];
+                for (let i = 0; i < data.routes.length; i++) {
+                    const rt = data.routes[i];
+                    if (!rt || !rt.geometry || !rt.geometry.coordinates || rt.geometry.coordinates.length < 2) continue;
+                    const coords = rt.geometry.coordinates.map(c => [c[1], c[0]]);
+                    parsedRoutes.push({
+                        coords,
+                        apiDistance: rt.distance || computePolylineLength(coords),
+                        duration: rt.duration || 0
+                    });
                 }
-                if (!bestRoute.geometry || !bestRoute.geometry.coordinates || bestRoute.geometry.coordinates.length < 2) {
-                    return null;
-                }
-                const coords = bestRoute.geometry.coordinates.map(c => [c[1], c[0]]);
+                if (parsedRoutes.length === 0) return null;
+                parsedRoutes.sort((a, b) => a.apiDistance - b.apiDistance);
+                const bestRoute = parsedRoutes[0];
                 return {
-                    coords,
-                    apiDistance: bestRoute.distance,
-                    duration: bestRoute.duration || 0
+                    coords: bestRoute.coords,
+                    apiDistance: bestRoute.apiDistance,
+                    duration: bestRoute.duration,
+                    routes: parsedRoutes
                 };
             } catch (e) {
                 return null;
@@ -3064,52 +4554,201 @@
             }
         }
 
-        async function resolveCombinedOSRMRoute(targetLat, targetLng, leadInPath, destLat, destLng) {
-            const hasLeadIn = Array.isArray(leadInPath) && leadInPath.length >= 2;
-            const handoffPt = hasLeadIn ? [leadInPath[leadInPath.length - 1][0], leadInPath[leadInPath.length - 1][1]] : null;
-            const startPt = handoffPt || [targetLat, targetLng];
-            const osrm = await fetchOSRMCarRoute(startPt[0], startPt[1], destLat, destLng);
-            if (!osrm || !osrm.coords || osrm.coords.length < 2) return null;
+        function resolveHybridExitToGeoJson(lat, lng, cache, preferTruck = true) {
+            if (!cache || !cache.edges || cache.edges.length === 0 || !cache.snapToNet) return null;
+            const snap = cache.snapToNet(lat, lng, 220.0);
+            if (!snap) return null;
 
-            // Chặng 1 (xe chạy): từ trạm/đích (dest) tới startPt (điểm dừng đỗ hoặc điểm cháy)
-            const stage1Path = [];
-            const osrmRev = [...osrm.coords].reverse();
-            stage1Path.push([destLat, destLng]);
-            osrmRev.forEach((pt) => {
-                const last = stage1Path[stage1Path.length - 1];
-                if (metersBetween({ lat: last[0], lng: last[1] }, { lat: pt[0], lng: pt[1] }) > 1.0) {
-                    stage1Path.push([pt[0], pt[1]]);
-                }
-            });
-            const s1Tail = stage1Path[stage1Path.length - 1];
-            if (metersBetween({ lat: s1Tail[0], lng: s1Tail[1] }, { lat: startPt[0], lng: startPt[1] }) > 1.0) {
-                stage1Path.push([startPt[0], startPt[1]]);
+            const isMainGeoEdge = (e) => e && e.source === 'geojson' && !e.obstacleBlocked && (!preferTruck || e.effectiveWidth >= 3.5);
+            if (isMainGeoEdge(snap.edge) && snap.snapDist <= 30.0) {
+                const exitPt = [snap.proj.projLat, snap.proj.projLng];
+                const leadPath = snap.snapDist > 0.5 ? [[lat, lng], exitPt] : [exitPt];
+                return {
+                    onMainGeoJson: true,
+                    exitPt,
+                    leadPath,
+                    leadDistM: snap.snapDist,
+                    usedDbRoad: false,
+                    usedDbRoadNames: [],
+                    hasNarrowAlley: snap.edge.effectiveWidth < 3.5 || !!snap.edge.obstacleBlocked,
+                    bottleneckWidth: snap.edge.effectiveWidth
+                };
             }
 
-            // Chặng 2 (ngõ hẹp): từ handoffPt đi vào [targetLat, targetLng]
-            const stage2Path = hasLeadIn ? [...leadInPath].reverse().map(pt => [pt[0], pt[1]]) : [];
+            const nCount = cache.nodes.length;
+            const distArr = new Float64Array(nCount).fill(999999);
+            const parentNode = new Int32Array(nCount).fill(-1);
+            const parentEdge = new Array(nCount).fill(null);
+            const heap = new MinHeap();
+
+            const e0 = snap.edge;
+            distArr[e0.u] = snap.distToU;
+            parentEdge[e0.u] = e0;
+            heap.push({ node: e0.u, dist: snap.distToU });
+            if (snap.distToV < distArr[e0.v]) {
+                distArr[e0.v] = snap.distToV;
+                parentEdge[e0.v] = e0;
+                heap.push({ node: e0.v, dist: snap.distToV });
+            }
+
+            let bestExitNode = -1;
+            let bestExitDist = 999999;
+
+            while (heap.size > 0) {
+                const top = heap.pop();
+                const u = top.node;
+                if (top.dist > distArr[u] || top.dist > 2500) continue;
+
+                const list = cache.adj[u];
+                for (let k = 0; k < list.length; k++) {
+                    const edge = list[k];
+                    if (isMainGeoEdge(edge)) {
+                        if (top.dist < bestExitDist) {
+                            bestExitDist = top.dist;
+                            bestExitNode = u;
+                        }
+                    }
+                    const v = edge.u === u ? edge.v : edge.u;
+                    const stepPenalty = (preferTruck && (edge.effectiveWidth < 3.5 || edge.obstacleBlocked)) ? 1.15 : 1.0;
+                    const nd = top.dist + edge.lengthMeters * stepPenalty;
+                    if (nd < distArr[v]) {
+                        distArr[v] = nd;
+                        parentNode[v] = u;
+                        parentEdge[v] = edge;
+                        heap.push({ node: v, dist: nd });
+                    }
+                }
+                if (bestExitNode !== -1 && top.dist > bestExitDist * 1.25) break;
+            }
+
+            if (bestExitNode === -1) return null;
+
+            const nodeChain = [];
+            const dbNames = new Set();
+            let usedDbRoad = e0.source === 'db';
+            if (usedDbRoad && e0.roadName) dbNames.add(e0.roadName);
+            let minW = e0.effectiveWidth;
+            let curr = bestExitNode;
+            let guard = 0;
+            while (curr !== -1 && guard < nCount) {
+                nodeChain.push([cache.nodes[curr].lat, cache.nodes[curr].lng]);
+                const pe = parentEdge[curr];
+                if (pe) {
+                    if (pe.effectiveWidth < minW) minW = pe.effectiveWidth;
+                    if (pe.source === 'db') {
+                        usedDbRoad = true;
+                        if (pe.roadName) dbNames.add(pe.roadName);
+                    }
+                }
+                curr = parentNode[curr];
+                guard++;
+            }
+            nodeChain.reverse();
+
+            const leadPath = [[lat, lng]];
+            if (snap.snapDist > 0.5) leadPath.push([snap.proj.projLat, snap.proj.projLng]);
+            nodeChain.forEach(pt => {
+                const last = leadPath[leadPath.length - 1];
+                if (metersBetween({ lat: last[0], lng: last[1] }, { lat: pt[0], lng: pt[1] }) > 0.4) {
+                    leadPath.push(pt);
+                }
+            });
+
+            const exitPt = [cache.nodes[bestExitNode].lat, cache.nodes[bestExitNode].lng];
+            const leadDistM = computePolylineLength(leadPath);
+
+            return {
+                onMainGeoJson: false,
+                exitPt,
+                leadPath,
+                leadDistM,
+                usedDbRoad,
+                usedDbRoadNames: Array.from(dbNames),
+                hasNarrowAlley: minW < 3.5,
+                bottleneckWidth: minW
+            };
+        }
+
+        async function resolveCombinedOSRMRoute(targetLat, targetLng, leadInPath, destLat, destLng, preferTruck = true) {
+            const cache = window.roadNetworkCache;
+            const narrowLeadIn = (Array.isArray(leadInPath) && leadInPath.length >= 2) ? leadInPath : null;
+            const handoffPt = narrowLeadIn ? [narrowLeadIn[narrowLeadIn.length - 1][0], narrowLeadIn[narrowLeadIn.length - 1][1]] : null;
+            const vehicleStartPt = handoffPt || [targetLat, targetLng];
+
+            // Nếu điểm bắt đầu xe (hoặc điểm mục tiêu) nằm trên đường DB tự thu thập (chưa có trong OSM), lần ra đường GeoJSON gần nhất
+            let dbDrivableTargetLeg = null;
+            let osrmStartPt = vehicleStartPt;
+            if (cache) {
+                const exitTarget = resolveHybridExitToGeoJson(vehicleStartPt[0], vehicleStartPt[1], cache, preferTruck);
+                if (exitTarget && !exitTarget.onMainGeoJson && exitTarget.leadPath && exitTarget.leadPath.length >= 2) {
+                    dbDrivableTargetLeg = exitTarget.leadPath;
+                    osrmStartPt = exitTarget.exitPt;
+                }
+            }
+
+            // Nếu đích (trạm, bệnh viện, trụ nước, bình PCCC...) nằm trên đường DB tự thu thập, lần ra đường GeoJSON gần nhất
+            let dbDestLeg = null;
+            let osrmEndPt = [destLat, destLng];
+            if (cache) {
+                const entryDest = resolveHybridExitToGeoJson(destLat, destLng, cache, preferTruck);
+                if (entryDest && !entryDest.onMainGeoJson && entryDest.leadPath && entryDest.leadPath.length >= 2) {
+                    dbDestLeg = entryDest.leadPath;
+                    osrmEndPt = entryDest.exitPt;
+                }
+            }
+
+            const osrm = await fetchOSRMCarRoute(osrmStartPt[0], osrmStartPt[1], osrmEndPt[0], osrmEndPt[1]);
+            if (!osrm || !osrm.coords || osrm.coords.length < 2) return null;
+
+            const appendDedupPoint = (arr, pt) => {
+                if (!pt) return;
+                if (arr.length === 0) {
+                    arr.push([pt[0], pt[1]]);
+                    return;
+                }
+                const last = arr[arr.length - 1];
+                if (metersBetween({ lat: last[0], lng: last[1] }, { lat: pt[0], lng: pt[1] }) > 1.0) {
+                    arr.push([pt[0], pt[1]]);
+                }
+            };
+
+            // Chặng 1 (xe chạy / đường chính): [dest] -> [dbDestLeg] -> [osrmRev] -> [dbDrivableTargetLeg reversed] -> [vehicleStartPt]
+            const stage1Path = [[destLat, destLng]];
+            if (dbDestLeg) {
+                dbDestLeg.forEach(pt => appendDedupPoint(stage1Path, pt));
+            }
+            const osrmRev = [...osrm.coords].reverse();
+            osrmRev.forEach(pt => appendDedupPoint(stage1Path, pt));
+            if (dbDrivableTargetLeg) {
+                for (let i = dbDrivableTargetLeg.length - 1; i >= 0; i--) {
+                    appendDedupPoint(stage1Path, dbDrivableTargetLeg[i]);
+                }
+            }
+            appendDedupPoint(stage1Path, vehicleStartPt);
+
+            // Chặng 2 (ngõ hẹp < 3.5m hoặc có vật cản): từ handoffPt đi vào [targetLat, targetLng]
+            const stage2Path = narrowLeadIn ? [...narrowLeadIn].reverse().map(pt => [pt[0], pt[1]]) : [];
 
             const combinedPath = [];
-            if (hasLeadIn) {
-                leadInPath.forEach(pt => combinedPath.push([pt[0], pt[1]]));
+            if (narrowLeadIn) {
+                narrowLeadIn.forEach(pt => appendDedupPoint(combinedPath, pt));
             } else {
                 combinedPath.push([targetLat, targetLng]);
             }
-            osrm.coords.forEach((pt, idx) => {
-                const last = combinedPath[combinedPath.length - 1];
-                if (idx === 0 && metersBetween({ lat: last[0], lng: last[1] }, { lat: pt[0], lng: pt[1] }) <= 1.0) {
-                    return;
-                }
-                combinedPath.push([pt[0], pt[1]]);
-            });
-            const tail = combinedPath[combinedPath.length - 1];
-            if (metersBetween({ lat: tail[0], lng: tail[1] }, { lat: destLat, lng: destLng }) > 1.0) {
-                combinedPath.push([destLat, destLng]);
+            if (dbDrivableTargetLeg) {
+                dbDrivableTargetLeg.forEach(pt => appendDedupPoint(combinedPath, pt));
             }
+            osrm.coords.forEach(pt => appendDedupPoint(combinedPath, pt));
+            if (dbDestLeg) {
+                for (let i = dbDestLeg.length - 1; i >= 0; i--) {
+                    appendDedupPoint(combinedPath, dbDestLeg[i]);
+                }
+            }
+            appendDedupPoint(combinedPath, [destLat, destLng]);
 
             const stage1DistM = computePolylineLength(stage1Path);
             const stage2DistM = stage2Path.length >= 2 ? computePolylineLength(stage2Path) : 0;
-            const exactDist = stage1DistM + stage2DistM;
+            const exactDist = preferTruck ? (stage1DistM + stage2DistM) : computePolylineLength(combinedPath);
 
             return {
                 path: combinedPath,
@@ -3524,20 +5163,24 @@
             return String(hrs).padStart(2, '0') + ':' + String(mins).padStart(2, '0');
         }
 
-        function tinhThoiGianTiepCan(d1, d2, w, coVatCan, coDayDien, t, v1 = 40.0, v2 = 7.2) {
+        function tinhThoiGianTiepCan(d1, d2, w, coVatCan, coDayDien, t, v1Override, v2Override) {
+            const wCfg = getScoringWeights();
+            const v1 = (typeof v1Override === 'number') ? v1Override : wCfg.txV1;
+            const v2 = (typeof v2Override === 'number') ? v2Override : wCfg.txV2;
+
             // 1. Tính hệ số giao thông alpha(t)
-            let alpha = 1.0;
+            let alpha = wCfg.alphaNight;
             if ((t >= 7.0 && t < 9.0) || (t >= 16.5 && t < 19.5)) {
-                alpha = 0.4;
+                alpha = wCfg.alphaPeak;
             } else if (t >= 9.0 && t < 16.5) {
-                alpha = 0.7;
+                alpha = wCfg.alphaDay;
             } else if ((t >= 6.0 && t < 7.0) || (t >= 19.5 && t < 22.0)) {
-                alpha = 0.8;
+                alpha = wCfg.alphaShoulder;
             }
 
             // 2. Tính thời gian chặng xe chạy (phút)
             const safeD1 = Math.max(0, d1 || 0);
-            const t_xe = (safeD1 / (v1 * alpha)) * 60.0;
+            const t_xe = (safeD1 / Math.max(0.1, v1 * alpha)) * 60.0;
 
             // 3. Tính thời gian chặng trong ngõ (phút)
             const safeD2 = Math.max(0, d2 || 0);
@@ -3545,12 +5188,13 @@
             let beta2 = 1.0;
             let t_ngo = 0.0;
             if (safeD2 > 0) {
-                beta1 = w >= 2.0 ? 0.85 : 0.65;
-                beta2 = 1.0 - (coVatCan ? 0.15 : 0.0) - (coDayDien ? 0.10 : 0.0);
-                t_ngo = (safeD2 / (v2 * beta1 * beta2)) * 60.0;
+                beta1 = w >= 2.0 ? wCfg.beta1Wide : wCfg.beta1Narrow;
+                beta2 = Math.max(0.1, 1.0 - (coVatCan ? wCfg.beta2ObstaclePenalty : 0.0) - (coDayDien ? wCfg.beta2WirePenalty : 0.0));
+                t_ngo = (safeD2 / Math.max(0.1, v2 * beta1 * beta2)) * 60.0;
             }
 
-            const totalMinutes = Math.round((1.5 + t_xe + t_ngo) * 100) / 100;
+            const tTurnout = wCfg.txTurnoutMin;
+            const totalMinutes = Math.round((tTurnout + t_xe + t_ngo) * 100) / 100;
             return {
                 t,
                 alpha,
@@ -3564,7 +5208,9 @@
                 beta1,
                 beta2,
                 beta: Math.round(beta1 * beta2 * 1000) / 1000,
-                tTurnout: 1.5,
+                tTurnout,
+                beta2ObstaclePenalty: wCfg.beta2ObstaclePenalty,
+                beta2WirePenalty: wCfg.beta2WirePenalty,
                 tXe: Math.round(t_xe * 100) / 100,
                 tNgo: Math.round(t_ngo * 100) / 100,
                 totalMinutes
@@ -3572,10 +5218,19 @@
         }
 
         function scoreFromResponseTime(totalMinutes) {
-            if (totalMinutes <= 5.0) return 100;
-            if (totalMinutes <= 8.0) return 75;
-            if (totalMinutes <= 12.0) return 40;
-            return 10;
+            const wCfg = getScoringWeights();
+            if (totalMinutes <= 5.0) return wCfg.txScoreLe5;
+            if (totalMinutes <= 8.0) return wCfg.txScoreLe8;
+            if (totalMinutes <= 12.0) return wCfg.txScoreLe12;
+            return wCfg.txScoreGt12;
+        }
+
+        function getSafetyTierInfo(finalScore, wCfg) {
+            const cfg = wCfg || getScoringWeights();
+            if (finalScore >= cfg.tier1Min) return { levelText: "🟢 RẤT AN TOÀN (CẤP I)", levelColor: "#10b981" };
+            if (finalScore >= cfg.tier2Min) return { levelText: "🔵 AN TOÀN KHÁ (CẤP II)", levelColor: "#2563eb" };
+            if (finalScore >= cfg.tier3Min) return { levelText: "🟠 NGUY CƠ TRUNG BÌNH (CẤP III)", levelColor: "#f97316" };
+            return { levelText: "🔴 NGUY CƠ RẤT CAO / ĐIỂM MÙ (CẤP IV)", levelColor: "#ef4444" };
         }
 
         function detectAlleyHazards(stage2Path, targetPt, d2Meters, roadAccess, ppgisObstacles, ppgisElectrics) {
@@ -3686,7 +5341,9 @@
             }
 
             // --- 1. BÌNH CHỮA CHÁY CÔNG CỘNG & PPGIS TỔ LIÊN GIA (THEO TUYẾN ĐƯỜNG, FALLBACK ĐƯỜNG CHIM BAY NẾU KHÔNG CÓ TUYẾN) ---
-            const sigmaExt = 35.0;
+            const wCfg = getScoringWeights();
+            const sigmaExt = wCfg.sigmaExt;
+            const extMaxR = wCfg.extMaxRadius;
             let densityStationExt = 0;
             let densityPPGISExt = 0;
             let minDistExtinguisher = 99999;
@@ -3738,18 +5395,28 @@
                         extIsBirdFly = isFallback;
                     }
                     if (ex.sourceType === 'ppgis' && dist <= 30) nearBufferPPGISExtCount++;
-                    if (dist <= 120) {
+                    if (dist <= extMaxR) {
                         const gVal = 100 * Math.exp(-(dist * dist) / (2 * sigmaExt * sigmaExt));
                         if (ex.sourceType === 'ppgis') {
                             activePPGISExtCount++;
-                            densityPPGISExt += gVal;
+                            densityPPGISExt += gVal * wCfg.extPPGISWeight;
                         } else {
                             activeStationExtCount++;
-                            densityStationExt += gVal;
+                            densityStationExt += gVal * wCfg.extStationWeight;
                         }
                     }
-                    if (includePaths && (dist <= 120 || dist < 999990)) {
-                        usedExtRoutes.push({ name: ex.name, dist, path, isFallback, fallbackReason, inRange: dist <= 120 });
+                    if (includePaths && (dist <= extMaxR || dist < 999990)) {
+                        usedExtRoutes.push({
+                            name: ex.name,
+                            lat: ex.lat,
+                            lng: ex.lng,
+                            sourceType: ex.sourceType,
+                            dist,
+                            path,
+                            isFallback,
+                            fallbackReason,
+                            inRange: dist <= extMaxR
+                        });
                     }
                 }
             } else {
@@ -3757,21 +5424,21 @@
                 extPoints.forEach(ext => {
                     const dist = metersBetween(targetPt, ext);
                     if (dist < minDistExtinguisher) { minDistExtinguisher = dist; extIsBirdFly = true; }
-                    if (dist <= 120) {
+                    if (dist <= extMaxR) {
                         activeStationExtCount++;
-                        densityStationExt += 100 * Math.exp(-(dist * dist) / (2 * sigmaExt * sigmaExt));
+                        densityStationExt += 100 * Math.exp(-(dist * dist) / (2 * sigmaExt * sigmaExt)) * wCfg.extStationWeight;
                     }
-                    if (includePaths) usedExtRoutes.push({ name: ext.name || 'Bình PCCC', dist, path: [[targetLat, targetLng], [ext.lat, ext.lng]], isFallback: true, fallbackReason: 'chưa có dữ liệu mạng lưới đường', inRange: dist <= 120 });
+                    if (includePaths) usedExtRoutes.push({ name: ext.name || 'Bình PCCC', dist, path: [[targetLat, targetLng], [ext.lat, ext.lng]], isFallback: true, fallbackReason: 'chưa có dữ liệu mạng lưới đường', inRange: dist <= extMaxR });
                 });
                 ppgisExtinguishers.forEach(ext => {
                     const dist = metersBetween(targetPt, ext);
                     if (dist < minDistExtinguisher) { minDistExtinguisher = dist; extIsBirdFly = true; }
                     if (dist <= 30) nearBufferPPGISExtCount++;
-                    if (dist <= 120) {
+                    if (dist <= extMaxR) {
                         activePPGISExtCount++;
-                        densityPPGISExt += 100 * Math.exp(-(dist * dist) / (2 * sigmaExt * sigmaExt));
+                        densityPPGISExt += 100 * Math.exp(-(dist * dist) / (2 * sigmaExt * sigmaExt)) * wCfg.extPPGISWeight;
                     }
-                    if (includePaths) usedExtRoutes.push({ name: ext.title || 'Bình PPGIS', dist, path: [[targetLat, targetLng], [ext.lat, ext.lng]], isFallback: true, fallbackReason: 'chưa có dữ liệu mạng lưới đường', inRange: dist <= 120 });
+                    if (includePaths) usedExtRoutes.push({ name: ext.title || 'Bình PPGIS', dist, path: [[targetLat, targetLng], [ext.lat, ext.lng]], isFallback: true, fallbackReason: 'chưa có dữ liệu mạng lưới đường', inRange: dist <= extMaxR });
                 });
             }
 
@@ -3783,9 +5450,10 @@
             const rawDensityExt = densityStationExt + densityPPGISExt;
             const scoreExtinguisher = Math.min(100, Math.round(rawDensityExt));
 
-            // --- 2. NGUỒN NƯỚC PCCC THEO TUYẾN ĐƯỜNG & TRỤ HỎNG PPGIS (TRỌNG SỐ 25%) ---
+            // --- 2. NGUỒN NƯỚC PCCC THEO TUYẾN ĐƯỜNG & TRỤ HỎNG PPGIS ---
             let densityWaterSum = 0;
-            const sigmaWater = 80.0;
+            const sigmaWater = wCfg.sigmaWater;
+            const waterMaxR = wCfg.waterMaxRadius;
             let minDistWater = 99999;
             let waterIsBirdFly = false;
             let degradedHydrantCount = 0;
@@ -3859,19 +5527,24 @@
                         minDistWater = dist;
                         waterIsBirdFly = isFallback;
                     }
-                    if (dist <= 400) {
-                        if (ws.effectiveness < 1) degradedHydrantCount++;
-                        densityWaterSum += ws.effectiveness * 100 * Math.exp(-(dist * dist) / (2 * sigmaWater * sigmaWater));
+                    if (dist <= waterMaxR) {
+                        const eff = ws.isDamagedHydrant ? wCfg.damagedHydrantEffectiveness : (ws.effectiveness ?? 1.0);
+                        if (eff < 1) degradedHydrantCount++;
+                        densityWaterSum += eff * 100 * Math.exp(-(dist * dist) / (2 * sigmaWater * sigmaWater));
                     }
-                    if (includePaths && (dist <= 400 || dist < 999990)) {
+                    if (includePaths && (dist <= waterMaxR || dist < 999990)) {
+                        const eff = ws.isDamagedHydrant ? wCfg.damagedHydrantEffectiveness : (ws.effectiveness ?? 1.0);
+                        const endPt = (bestPath && bestPath.length > 0) ? bestPath[bestPath.length - 1] : [ws.lat, ws.lng];
                         usedWaterRoutes.push({
                             name: ws.name,
+                            lat: endPt[0],
+                            lng: endPt[1],
                             dist,
                             path: bestPath,
-                            effectiveness: ws.effectiveness,
+                            effectiveness: eff,
                             isFallback,
                             fallbackReason,
-                            inRange: dist <= 400
+                            inRange: dist <= waterMaxR
                         });
                     }
                 }
@@ -3882,19 +5555,19 @@
                     if (dist < minDistWater) { minDistWater = dist; waterIsBirdFly = true; }
                     let eff = 1.0;
                     for (let dh of ppgisDamagedHydrants) {
-                        if (metersBetween(wp, dh) <= 20) { eff = 0.25; break; }
+                        if (metersBetween(wp, dh) <= 20) { eff = wCfg.damagedHydrantEffectiveness; break; }
                     }
-                    if (dist <= 400) {
+                    if (dist <= waterMaxR) {
                         if (eff < 1) degradedHydrantCount++;
                         densityWaterSum += eff * 100 * Math.exp(-(dist * dist) / (2 * sigmaWater * sigmaWater));
                     }
-                    if (includePaths) usedWaterRoutes.push({ name: wp.name || 'Điểm cấp nước', dist, path: [[targetLat, targetLng], [wp.lat, wp.lng]], effectiveness: eff, isFallback: true, fallbackReason: 'chưa có dữ liệu mạng lưới đường', inRange: dist <= 400 });
+                    if (includePaths) usedWaterRoutes.push({ name: wp.name || 'Điểm cấp nước', dist, path: [[targetLat, targetLng], [wp.lat, wp.lng]], effectiveness: eff, isFallback: true, fallbackReason: 'chưa có dữ liệu mạng lưới đường', inRange: dist <= waterMaxR });
                 });
                 waterSurfaces.forEach(ws => {
                     if (ws.vertices && ws.vertices.length >= 3) {
                         const edgeDist = getMinDistanceToPolygon(targetLat, targetLng, ws.vertices);
                         if (edgeDist < minDistWater) { minDistWater = edgeDist; waterIsBirdFly = true; }
-                        if (edgeDist <= 400) {
+                        if (edgeDist <= waterMaxR) {
                             densityWaterSum += 100 * Math.exp(-(edgeDist * edgeDist) / (2 * sigmaWater * sigmaWater));
                         }
                     }
@@ -3908,7 +5581,7 @@
             }
             const scoreWater = Math.min(100, Math.round(densityWaterSum));
 
-            // --- 3. KHẢ NĂNG TIẾP CẬN MẠNG LƯỚI NGÕ & ĐỘ SÂU RẢI VÒI (TRỌNG SỐ 30%) ---
+            // --- 3. KHẢ NĂNG TIẾP CẬN MẠNG LƯỚI NGÕ & ĐỘ SÂU RẢI VÒI ---
             const roadAccess = analyzeRoadNetworkAccess(targetLat, targetLng);
             let widthBaseScore = 50;
             let depthFactor = 1.0;
@@ -3916,18 +5589,18 @@
 
             if (roadAccess.isNearAlley) {
                 const bw = roadAccess.bottleneckWidth;
-                if (bw < 2.0) widthBaseScore = 15;
-                else if (bw < 3.5) widthBaseScore = 45;
-                else if (bw < 5.0) widthBaseScore = 80;
-                else widthBaseScore = 100;
+                if (bw < 2.0) widthBaseScore = wCfg.roadWidthScoreLt2;
+                else if (bw < 3.5) widthBaseScore = wCfg.roadWidthScore2to35;
+                else if (bw < 5.0) widthBaseScore = wCfg.roadWidthScore35to5;
+                else widthBaseScore = wCfg.roadWidthScoreGe5;
 
                 if (bw < 3.5) {
                     const excessDepth = Math.max(0, roadAccess.totalHoseDist - 20);
-                    depthFactor = 1.0 - 0.40 * Math.min(1, excessDepth / 180);
+                    depthFactor = 1.0 - wCfg.roadAlleyDepthPenaltyMax * Math.min(1, excessDepth / 180);
                     baseRoadScore = Math.max(5, Math.round(widthBaseScore * depthFactor));
                 } else {
                     const offRoadExcess = Math.max(0, roadAccess.distToRoad - 25);
-                    depthFactor = 1.0 - 0.15 * Math.min(1, offRoadExcess / 25);
+                    depthFactor = 1.0 - wCfg.roadOffRoadPenaltyMax * Math.min(1, offRoadExcess / 25);
                     baseRoadScore = Math.max(5, Math.round(widthBaseScore * depthFactor));
                 }
             }
@@ -3935,7 +5608,7 @@
             let scoreRoad = baseRoadScore;
             let roadCompensationPts = 0;
             if (roadAccess.isNearAlley && roadAccess.bottleneckWidth < 3.5) {
-                roadCompensationPts = Math.round((100 - baseRoadScore) * (scoreExtinguisher / 100.0) * 0.70);
+                roadCompensationPts = Math.round((100 - baseRoadScore) * (scoreExtinguisher / 100.0) * wCfg.roadExtCompensationWeight);
                 scoreRoad = Math.min(100, baseRoadScore + roadCompensationPts);
             }
 
@@ -4137,8 +5810,8 @@
                 alleyHazards.coVatCan,
                 alleyHazards.coDayDien,
                 currentHourReal,
-                40.0,
-                7.2
+                wCfg.txV1,
+                wCfg.txV2
             );
             const scoreFireStation = scoreFromResponseTime(txResult.totalMinutes);
 
@@ -4236,9 +5909,9 @@
                 }
             }
 
-            let scoreHospital = 30;
-            if (minDistHospital <= 3.0) scoreHospital = 100;
-            else if (minDistHospital <= 6.0) scoreHospital = 70;
+            let scoreHospital = wCfg.hospitalScoreFar;
+            if (minDistHospital <= wCfg.hospitalThreshNearKm) scoreHospital = wCfg.hospitalScoreNear;
+            else if (minDistHospital <= wCfg.hospitalThreshMidKm) scoreHospital = wCfg.hospitalScoreMid;
 
             // --- 6. TÍCH HỢP ĐẦY ĐỦ 4 LOẠI PPGIS ---
             let obstacleFactor = 1.0;
@@ -4251,68 +5924,64 @@
 
             ppgisElectrics.forEach(p => {
                 const dist = metersBetween(targetPt, p);
-                if (dist <= 25) {
-                    const ratio = dist / 25;
-                    const mult = 0.65 + 0.17 * ratio;
+                if (dist <= wCfg.ppgisElectricRadius) {
+                    const ratio = dist / Math.max(1, wCfg.ppgisElectricRadius);
+                    const mult = Math.min(1, wCfg.ppgisElectricMinMult + wCfg.ppgisElectricSlope * ratio);
                     electricFactor *= mult;
                     const pct = Math.round((1 - mult) * 100);
                     penaltyNotes.push(`⚡ Lưới điện/trạm biến áp nguy hiểm cách ${Math.round(dist)}m [-${pct}%]`);
                 }
             });
-            electricFactor = Math.max(0.50, electricFactor);
+            electricFactor = Math.max(wCfg.ppgisElectricFloor, electricFactor);
 
             ppgisObstacles.forEach(p => {
                 const dist = metersBetween(targetPt, p);
-                if (dist <= 40) {
-                    const ratio = dist / 40;
-                    const mult = 0.75 + 0.13 * ratio;
+                if (dist <= wCfg.ppgisObstacleRadius) {
+                    const ratio = dist / Math.max(1, wCfg.ppgisObstacleRadius);
+                    const mult = Math.min(1, wCfg.ppgisObstacleMinMult + wCfg.ppgisObstacleSlope * ratio);
                     obstacleFactor *= mult;
                     const pct = Math.round((1 - mult) * 100);
                     penaltyNotes.push(`🚫 Vật cản ngõ hẹp "${p.title || 'Bít lối'}" cách ${Math.round(dist)}m [-${pct}%]`);
                 }
             });
-            obstacleFactor = Math.max(0.55, obstacleFactor);
+            obstacleFactor = Math.max(wCfg.ppgisObstacleFloor, obstacleFactor);
 
             ppgisDamagedHydrants.forEach(p => {
                 const dist = metersBetween(targetPt, p);
-                if (dist <= 30) {
-                    const ratio = dist / 30;
-                    const mult = 0.80 + 0.10 * ratio;
+                if (dist <= wCfg.ppgisHydrantRadius) {
+                    const ratio = dist / Math.max(1, wCfg.ppgisHydrantRadius);
+                    const mult = Math.min(1, wCfg.ppgisHydrantMinMult + wCfg.ppgisHydrantSlope * ratio);
                     hydrantFactor *= mult;
                     const pct = Math.round((1 - mult) * 100);
                     penaltyNotes.push(`💧 Trụ/họng nước hỏng cách ${Math.round(dist)}m [-${pct}%]`);
                 }
             });
-            hydrantFactor = Math.max(0.65, hydrantFactor);
+            hydrantFactor = Math.max(wCfg.ppgisHydrantFloor, hydrantFactor);
 
             if (roadAccess.isNearAlley && roadAccess.bottleneckWidth < 2.0 && scoreExtinguisher < 40) {
-                narrowNoExtFactor = 0.85;
-                penaltyNotes.push("🔴 Ngõ/cổ chai hẹp < 2.0m thiếu bình PCCC tại chỗ [-15%]");
+                narrowNoExtFactor = wCfg.narrowNoExtFactor;
+                const pctNarrow = Math.round((1 - narrowNoExtFactor) * 100);
+                penaltyNotes.push(`🔴 Ngõ/cổ chai hẹp < 2.0m thiếu bình PCCC tại chỗ [-${pctNarrow}%]`);
             }
 
             if (activePPGISExtCount > 0) {
-                bonusNotes.push(`🧯 ${activePPGISExtCount} điểm bình PCCC cộng đồng (PPGIS) trong 120m (+${Math.min(100, Math.round(densityPPGISExt))}đ mật độ Gauss)`);
+                bonusNotes.push(`🧯 ${activePPGISExtCount} điểm bình PCCC cộng đồng (PPGIS) trong ${wCfg.extMaxRadius}m (+${Math.min(100, Math.round(densityPPGISExt))}đ mật độ Gauss)`);
             }
             if (roadCompensationPts > 0) {
                 bonusNotes.push(`🛡️ Bù đắp ngõ hẹp nhờ cụm PCCC tại chỗ (+${roadCompensationPts}đ tiêu chí tiếp cận ngõ)`);
             }
 
-            const penaltyFactor = Math.max(0.25, obstacleFactor * electricFactor * hydrantFactor * narrowNoExtFactor);
-            const rawScore = (scoreRoad * 0.30) + (scoreWater * 0.25) + (scoreFireStation * 0.20) + (scoreExtinguisher * 0.20) + (scoreHospital * 0.05);
+            const penaltyFactor = Math.max(wCfg.minTotalPenaltyFactor, obstacleFactor * electricFactor * hydrantFactor * narrowNoExtFactor);
+            const rawScore = (scoreRoad * (wCfg.wRoadPct / 100))
+                + (scoreWater * (wCfg.wWaterPct / 100))
+                + (scoreFireStation * (wCfg.wFireStationPct / 100))
+                + (scoreExtinguisher * (wCfg.wExtinguisherPct / 100))
+                + (scoreHospital * (wCfg.wHospitalPct / 100));
             const finalScore = Math.min(100, Math.max(0, Math.round(rawScore * penaltyFactor)));
 
-            let levelText = "🟢 RẤT AN TOÀN (CẤP I)";
-            let levelColor = "#10b981";
-            if (finalScore < 40) {
-                levelText = "🔴 NGUY CƠ RẤT CAO / ĐIỂM MÙ (CẤP IV)";
-                levelColor = "#ef4444";
-            } else if (finalScore < 60) {
-                levelText = "🟠 NGUY CƠ TRUNG BÌNH (CẤP III)";
-                levelColor = "#f97316";
-            } else if (finalScore < 80) {
-                levelText = "🔵 AN TOÀN KHÁ (CẤP II)";
-                levelColor = "#2563eb";
-            }
+            const tierInfo = getSafetyTierInfo(finalScore, wCfg);
+            const levelText = tierInfo.levelText;
+            const levelColor = tierInfo.levelColor;
 
             return {
                 isWaterSurface: false,
@@ -4323,6 +5992,7 @@
                 penaltyFactor,
                 levelText,
                 levelColor,
+                usedWeights: { ...wCfg },
                 roadAccess,
                 widthBaseScore,
                 depthFactor,
@@ -4365,7 +6035,15 @@
                     hospitals: hospitals
                         .map(hp => ({ name: hp.name || 'Bệnh viện', lat: hp.lat, lng: hp.lng, approxDist: metersBetween(targetPt, hp) }))
                         .sort((a, b) => a.approxDist - b.approxDist)
-                        .slice(0, 3)
+                        .slice(0, 3),
+                    fallbackWaters: usedWaterRoutes
+                        .filter(w => w.isFallback && typeof w.lat === 'number' && typeof w.lng === 'number' && w.dist <= wCfg.waterMaxRadius * 1.5)
+                        .slice(0, 4),
+                    fallbackExtinguishers: usedExtRoutes
+                        .filter(ex => ex.isFallback && typeof ex.lat === 'number' && typeof ex.lng === 'number' && ex.dist <= wCfg.extMaxRadius * 1.6)
+                        .slice(0, 4),
+                    allExtRoutes: usedExtRoutes,
+                    allWaterRoutes: usedWaterRoutes
                 } : null,
                 usedRoutes: includePaths ? {
                     alleyApproach: alleyApproachRoute,
@@ -4390,11 +6068,12 @@
                 ? `Cổ chai ${ra.bottleneckWidth.toFixed(1)}m • Sâu ${Math.round(ra.totalHoseDist)}m`
                 : 'Chưa khảo sát';
 
+            const wCfg = details.usedWeights || getScoringWeights();
             const waterModeLabel = details.minDistWater < 9999
                 ? (details.waterIsBirdFly
                     ? `<span style="color:#d97706;font-weight:700;">theo đường chim bay</span> (~${Math.round(details.minDistWater)}m)`
                     : `theo tuyến (~${Math.round(details.minDistWater)}m)`)
-                : '(>400m)';
+                : `(>${wCfg.waterMaxRadius}m)`;
 
             const txSummary = tx ? `T = ${tx.totalMinutes.toFixed(2)} phút · ` : '';
             const fireModeLabel = !details.hasRealFireStationData
@@ -4407,7 +6086,7 @@
                 ? (details.extIsBirdFly
                     ? `<span style="color:#d97706;font-weight:700;">theo đường chim bay</span> (~${Math.round(details.minDistExtinguisher)}m)`
                     : `theo tuyến (~${Math.round(details.minDistExtinguisher)}m)`)
-                : '(>120m)';
+                : `(>${wCfg.extMaxRadius}m)`;
 
             const hpDurLabel = (ur.hospital && ur.hospital.isOsrm && ur.hospital.osrmDurationSec)
                 ? `, ~${Math.max(1, Math.round(ur.hospital.osrmDurationSec / 60))} phút`
@@ -4425,8 +6104,10 @@
 
             if (tx) {
                 const hazardParts = [];
-                if (tx.coVatCan) hazardParts.push('Vật cản ngõ (-0.15)');
-                if (tx.coDayDien) hazardParts.push('Lưới điện (-0.10)');
+                const obsPen = (typeof tx.beta2ObstaclePenalty === 'number') ? tx.beta2ObstaclePenalty : wCfg.beta2ObstaclePenalty;
+                const wirePen = (typeof tx.beta2WirePenalty === 'number') ? tx.beta2WirePenalty : wCfg.beta2WirePenalty;
+                if (tx.coVatCan) hazardParts.push(`Vật cản ngõ (-${obsPen.toFixed(2)})`);
+                if (tx.coDayDien) hazardParts.push(`Lưới điện (-${wirePen.toFixed(2)})`);
                 const hazardNote = hazardParts.length > 0 ? ` · Trừ β₂: ${hazardParts.join(', ')}` : ' · Không cản trở β₂';
                 const stage2Detail = tx.d2 > 0
                     ? `<b>${Math.round(tx.d2 * 1000)}m</b> (${tx.d2.toFixed(3)} km) · w=${tx.w.toFixed(1)}m · β₁=${tx.beta1} × β₂=${tx.beta2.toFixed(2)}${hazardNote} → <b>${tx.tNgo.toFixed(2)} phút</b>`
@@ -4439,7 +6120,7 @@
                             <b style="font-size:16px;font-family:monospace;font-variant-numeric:tabular-nums;color:${tx.totalMinutes <= 5 ? '#10b981' : (tx.totalMinutes <= 8 ? '#2563eb' : (tx.totalMinutes <= 12 ? '#f97316' : '#ef4444'))};">${tx.totalMinutes.toFixed(2)} phút</b>
                         </div>
                         <div style="font-size:10px;color:#64748b;margin-top:3px;font-family:monospace;font-variant-numeric:tabular-nums;">
-                            Giờ t = ${formatHourHHMM(tx.t)} · α(t) = ${tx.alpha} · Chuẩn bị = 1.50 phút
+                            Giờ t = ${formatHourHHMM(tx.t)} · α(t) = ${tx.alpha} · Chuẩn bị = ${(tx.tTurnout ?? wCfg.txTurnoutMin).toFixed(2)} phút
                         </div>
                         <div style="font-size:10.5px;color:#334155;margin-top:6px;line-height:1.45;border-top:1px solid #e2e8f0;padding-top:6px;">
                             <div>• Chặng 1 (Xe chạy): <b>${tx.d1.toFixed(2)} km</b> · v₁·α = ${(tx.v1 * tx.alpha).toFixed(1)} km/h → <b>${tx.tXe.toFixed(2)} phút</b></div>
@@ -4449,25 +6130,26 @@
                 `;
             }
 
+            const fmtPct = (v) => (Math.round(v * 10) / 10) + '%';
             breakdownHtml += `
                 <div class="score-detail-item">
-                    <span>🛣️ Tiếp cận mạng lưới ngõ (${roadSummary}) - 30%</span>
+                    <span>🛣️ Tiếp cận mạng lưới ngõ (${roadSummary}) - ${fmtPct(wCfg.wRoadPct)}</span>
                     <b style="color: #2563eb;">${details.scoreRoad}đ ${details.roadCompensationPts > 0 ? `<span style="font-size:9px; color:#10b981;">(+${details.roadCompensationPts}đ bù đắp)</span>` : ''}</b>
                 </div>
                 <div class="score-detail-item">
-                    <span>💧 Nguồn nước ${waterModeLabel} - 25%</span>
+                    <span>💧 Nguồn nước ${waterModeLabel} - ${fmtPct(wCfg.wWaterPct)}</span>
                     <b style="color: ${details.scoreWater > 0 ? '#2563eb' : '#ef4444'};">${details.scoreWater}đ</b>
                 </div>
                 <div class="score-detail-item">
-                    <span>🚒 Trạm cứu hỏa ${fireModeLabel} - 20%</span>
+                    <span>🚒 Trạm cứu hỏa ${fireModeLabel} - ${fmtPct(wCfg.wFireStationPct)}</span>
                     <b style="color: #2563eb;">${details.scoreFireStation}đ ${!details.hasRealFireStationData ? '<span style="font-size:9px; color:#ef4444;">(Chưa có điểm)</span>' : ''}</b>
                 </div>
                 <div class="score-detail-item">
-                    <span>🧯 Bình PCCC ${extModeLabel} - 20%</span>
+                    <span>🧯 Bình PCCC ${extModeLabel} - ${fmtPct(wCfg.wExtinguisherPct)}</span>
                     <b style="color: ${details.scoreExtinguisher > 0 ? '#2563eb' : '#ef4444'};">${details.scoreExtinguisher}đ</b>
                 </div>
                 <div class="score-detail-item">
-                    <span>🏥 Bệnh viện ${hospitalModeLabel} - 5%</span>
+                    <span>🏥 Bệnh viện ${hospitalModeLabel} - ${fmtPct(wCfg.wHospitalPct)}</span>
                     <b style="color: #2563eb;">${details.scoreHospital}đ</b>
                 </div>
             `;
@@ -4492,16 +6174,111 @@
 
             const fsCandidates = details.osrmCandidates.fireStations || [];
             const hpCandidates = details.osrmCandidates.hospitals || [];
+            const fbWaterCandidates = details.osrmCandidates.fallbackWaters || [];
+            const fbExtCandidates = details.osrmCandidates.fallbackExtinguishers || [];
 
-            const [fsResults, hpResults] = await Promise.all([
-                Promise.all(fsCandidates.map(c => resolveCombinedOSRMRoute(targetLat, targetLng, leadInPath, c.lat, c.lng))),
-                Promise.all(hpCandidates.map(c => resolveCombinedOSRMRoute(targetLat, targetLng, leadInPath, c.lat, c.lng)))
+            const [fsResults, hpResults, wsResults, exResults] = await Promise.all([
+                Promise.all(fsCandidates.map(c => resolveCombinedOSRMRoute(targetLat, targetLng, leadInPath, c.lat, c.lng, true))),
+                Promise.all(hpCandidates.map(c => resolveCombinedOSRMRoute(targetLat, targetLng, leadInPath, c.lat, c.lng, false))),
+                Promise.all(fbWaterCandidates.map(c => resolveCombinedOSRMRoute(targetLat, targetLng, leadInPath, c.lat, c.lng, false))),
+                Promise.all(fbExtCandidates.map(c => resolveCombinedOSRMRoute(targetLat, targetLng, leadInPath, c.lat, c.lng, false)))
             ]);
 
             if (reqSeq !== window._scoreRequestSeq) return;
 
             let updated = false;
+            const wCfg = getScoringWeights();
 
+            // 1. Đối chiếu các nguồn nước fallback (trụ nước / mặt nước) nếu bị tách mạng lưới
+            if (fbWaterCandidates.length > 0 && wsResults.some(Boolean)) {
+                const allWaters = details.osrmCandidates.allWaterRoutes || [];
+                let waterChanged = false;
+                fbWaterCandidates.forEach((cand, idx) => {
+                    const res = wsResults[idx];
+                    if (res && res.dist > 0) {
+                        cand.dist = res.dist;
+                        cand.path = res.path;
+                        cand.isFallback = false;
+                        cand.isOsrm = true;
+                        cand.inRange = res.dist <= wCfg.waterMaxRadius;
+                        waterChanged = true;
+                    }
+                });
+                if (waterChanged && allWaters.length > 0) {
+                    allWaters.sort((a, b) => a.dist - b.dist);
+                    let newWaterSum = 0;
+                    let newDegraded = 0;
+                    allWaters.forEach(w => {
+                        if (w.dist <= wCfg.waterMaxRadius) {
+                            const eff = w.effectiveness ?? 1.0;
+                            if (eff < 1) newDegraded++;
+                            newWaterSum += eff * 100 * Math.exp(-(w.dist * w.dist) / (2 * wCfg.sigmaWater * wCfg.sigmaWater));
+                        }
+                    });
+                    const drawnWaters = allWaters.filter((r, idx) => r.inRange || idx === 0);
+                    details.usedRoutes.waters = drawnWaters;
+                    details.minDistWater = drawnWaters.length > 0 ? drawnWaters[0].dist : details.minDistWater;
+                    details.waterIsBirdFly = drawnWaters.length > 0 ? !!drawnWaters[0].isFallback : details.waterIsBirdFly;
+                    details.degradedHydrantCount = newDegraded;
+                    details.scoreWater = Math.min(100, Math.round(newWaterSum));
+                    updated = true;
+                }
+            }
+
+            // 2. Đối chiếu các bình chữa cháy fallback nếu bị tách mạng lưới
+            if (fbExtCandidates.length > 0 && exResults.some(Boolean)) {
+                const allExts = details.osrmCandidates.allExtRoutes || [];
+                let extChanged = false;
+                fbExtCandidates.forEach((cand, idx) => {
+                    const res = exResults[idx];
+                    if (res && res.dist > 0) {
+                        cand.dist = res.dist;
+                        cand.path = res.path;
+                        cand.isFallback = false;
+                        cand.isOsrm = true;
+                        cand.inRange = res.dist <= wCfg.extMaxRadius;
+                        extChanged = true;
+                    }
+                });
+                if (extChanged && allExts.length > 0) {
+                    allExts.sort((a, b) => a.dist - b.dist);
+                    let dStation = 0;
+                    let dPpgis = 0;
+                    let cntStation = 0;
+                    let cntPpgis = 0;
+                    let cntNearPpgis = 0;
+                    allExts.forEach(ex => {
+                        if (ex.sourceType === 'ppgis' && ex.dist <= 30) cntNearPpgis++;
+                        if (ex.dist <= wCfg.extMaxRadius) {
+                            const gVal = 100 * Math.exp(-(ex.dist * ex.dist) / (2 * wCfg.sigmaExt * wCfg.sigmaExt));
+                            if (ex.sourceType === 'ppgis') {
+                                cntPpgis++;
+                                dPpgis += gVal * wCfg.extPPGISWeight;
+                            } else {
+                                cntStation++;
+                                dStation += gVal * wCfg.extStationWeight;
+                            }
+                        }
+                    });
+                    const drawnExts = allExts.filter((r, idx) => r.inRange || idx === 0);
+                    details.usedRoutes.extinguishers = drawnExts;
+                    details.minDistExtinguisher = drawnExts.length > 0 ? drawnExts[0].dist : details.minDistExtinguisher;
+                    details.extIsBirdFly = drawnExts.length > 0 ? !!drawnExts[0].isFallback : details.extIsBirdFly;
+                    details.densityStationExt = dStation;
+                    details.densityPPGISExt = dPpgis;
+                    details.activeStationExtCount = cntStation;
+                    details.activePPGISExtCount = cntPpgis;
+                    details.nearBufferPPGISExtCount = cntNearPpgis;
+                    details.scoreExtinguisher = Math.min(100, Math.round(dStation + dPpgis));
+                    if (details.roadAccess && details.roadAccess.isNearAlley && details.roadAccess.bottleneckWidth < 3.5) {
+                        details.roadCompensationPts = Math.round((100 - details.baseRoadScore) * (details.scoreExtinguisher / 100.0) * wCfg.roadExtCompensationWeight);
+                        details.scoreRoad = Math.min(100, details.baseRoadScore + details.roadCompensationPts);
+                    }
+                    updated = true;
+                }
+            }
+
+            // 3. Đối chiếu Trạm cứu hỏa (2 chặng: xe chạy ≥3.5m qua Nền+DB+OSRM & rải vòi ngõ hẹp)
             let bestFs = null;
             let bestFsName = '';
             fsResults.forEach((res, idx) => {
@@ -4510,7 +6287,13 @@
                     bestFsName = fsCandidates[idx].name;
                 }
             });
-            if (bestFs) {
+            const existingFs = details.usedRoutes.fireStation;
+            const shouldUseOsrmFs = bestFs && (
+                !existingFs ||
+                existingFs.isFallback ||
+                bestFs.dist < (existingFs.dist || 999999) - 2
+            );
+            if (shouldUseOsrmFs) {
                 details.usedRoutes.fireStation = {
                     name: bestFsName,
                     dist: bestFs.dist,
@@ -4539,13 +6322,14 @@
                     hazards.coVatCan,
                     hazards.coDayDien,
                     oldTx ? oldTx.t : getCurrentSystemHourReal(),
-                    40.0,
-                    7.2
+                    wCfg.txV1,
+                    wCfg.txV2
                 );
                 details.scoreFireStation = scoreFromResponseTime(details.txResult.totalMinutes);
                 updated = true;
             }
 
+            // 4. Đối chiếu Bệnh viện gần nhất
             let bestHp = null;
             let bestHpName = '';
             hpResults.forEach((res, idx) => {
@@ -4554,7 +6338,13 @@
                     bestHpName = hpCandidates[idx].name;
                 }
             });
-            if (bestHp) {
+            const existingHp = details.usedRoutes.hospital;
+            const shouldUseOsrmHp = bestHp && (
+                !existingHp ||
+                existingHp.isFallback ||
+                bestHp.dist < (existingHp.dist || 999999) - 2
+            );
+            if (shouldUseOsrmHp) {
                 details.usedRoutes.hospital = {
                     name: bestHpName,
                     dist: bestHp.dist,
@@ -4565,31 +6355,25 @@
                 };
                 details.minDistHospital = bestHp.dist / 1000;
                 details.hospitalIsBirdFly = false;
-                let scHp = 30;
-                if (details.minDistHospital <= 3.0) scHp = 100;
-                else if (details.minDistHospital <= 6.0) scHp = 70;
+                let scHp = wCfg.hospitalScoreFar;
+                if (details.minDistHospital <= wCfg.hospitalThreshNearKm) scHp = wCfg.hospitalScoreNear;
+                else if (details.minDistHospital <= wCfg.hospitalThreshMidKm) scHp = wCfg.hospitalScoreMid;
                 details.scoreHospital = scHp;
                 updated = true;
             }
 
             if (updated) {
-                details.rawScore = (details.scoreRoad * 0.30) + (details.scoreWater * 0.25) + (details.scoreFireStation * 0.20) + (details.scoreExtinguisher * 0.20) + (details.scoreHospital * 0.05);
+                details.usedWeights = { ...wCfg };
+                details.rawScore = (details.scoreRoad * (wCfg.wRoadPct / 100))
+                    + (details.scoreWater * (wCfg.wWaterPct / 100))
+                    + (details.scoreFireStation * (wCfg.wFireStationPct / 100))
+                    + (details.scoreExtinguisher * (wCfg.wExtinguisherPct / 100))
+                    + (details.scoreHospital * (wCfg.wHospitalPct / 100));
                 details.finalScore = Math.min(100, Math.max(0, Math.round(details.rawScore * details.penaltyFactor)));
 
-                let levelText = "🟢 RẤT AN TOÀN (CẤP I)";
-                let levelColor = "#10b981";
-                if (details.finalScore < 40) {
-                    levelText = "🔴 NGUY CƠ RẤT CAO / ĐIỂM MÙ (CẤP IV)";
-                    levelColor = "#ef4444";
-                } else if (details.finalScore < 60) {
-                    levelText = "🟠 NGUY CƠ TRUNG BÌNH (CẤP III)";
-                    levelColor = "#f97316";
-                } else if (details.finalScore < 80) {
-                    levelText = "🔵 AN TOÀN KHÁ (CẤP II)";
-                    levelColor = "#2563eb";
-                }
-                details.levelText = levelText;
-                details.levelColor = levelColor;
+                const tierInfo = getSafetyTierInfo(details.finalScore, wCfg);
+                details.levelText = tierInfo.levelText;
+                details.levelColor = tierInfo.levelColor;
                 window.lastScoreDetails = details;
                 drawSafetyScoreRoutes(targetLat, targetLng, details);
             }
@@ -4597,11 +6381,13 @@
             renderScoreModalContent(details, 'done');
         }
 
-        function calculateSafetyScore(targetLat, targetLng, isInternalReturn = false) {
+        function calculateSafetyScore(targetLat, targetLng, isInternalReturn = false, options = {}) {
             const details = computeSafetyScoreDetails(targetLat, targetLng, !isInternalReturn);
             if (isInternalReturn) return details.finalScore;
 
+            const silent = !!(options && options.silent);
             const reqSeq = (window._scoreRequestSeq = (window._scoreRequestSeq || 0) + 1);
+            window.lastScoredCoords = { lat: targetLat, lng: targetLng };
             window.lastScoreDetails = details;
             drawSafetyScoreRoutes(targetLat, targetLng, details);
 
@@ -4615,19 +6401,38 @@
                         <span>🌊 Vị trí thuộc bề mặt nước (Sông/Hồ/Ao)</span>
                         <b style="color: #10b981;">100đ (Không thể cháy)</b>
                     </div>`;
-                openModal('scoreResultModal');
+                if (!silent) openModal('scoreResultModal');
                 return 100;
             }
 
-            const needsOsrm = !!(details.osrmCandidates && ((details.osrmCandidates.fireStations || []).length > 0 || (details.osrmCandidates.hospitals || []).length > 0));
+            const needsOsrm = !!(details.osrmCandidates && (
+                (details.osrmCandidates.fireStations || []).length > 0 ||
+                (details.osrmCandidates.hospitals || []).length > 0 ||
+                (details.osrmCandidates.fallbackWaters || []).length > 0 ||
+                (details.osrmCandidates.fallbackExtinguishers || []).length > 0
+            ));
             renderScoreModalContent(details, needsOsrm ? 'loading' : 'done');
-            openModal('scoreResultModal');
+            if (!silent) openModal('scoreResultModal');
 
             if (needsOsrm) {
                 refineScoreWithOSRM(targetLat, targetLng, details, reqSeq);
             }
             return details.finalScore;
         }
+
+        window.autoRefreshActiveScoreRoutes = function() {
+            if (!window.lastScoredCoords || !window.lastScoreDetails) return;
+            const modalEl = document.getElementById('scoreResultModal');
+            const isModalOpen = !!(modalEl && modalEl.classList && modalEl.classList.contains('active'));
+            const hasActiveOverlay = !!(routeOverlayGroup && routeOverlayGroup.getLayers && routeOverlayGroup.getLayers().length > 0);
+            if (!isModalOpen && !hasActiveOverlay) return;
+            if (window._autoRefreshScoreTimer) clearTimeout(window._autoRefreshScoreTimer);
+            window._autoRefreshScoreTimer = setTimeout(() => {
+                if (!window.lastScoredCoords) return;
+                const openNow = !!(modalEl && modalEl.classList && modalEl.classList.contains('active'));
+                calculateSafetyScore(window.lastScoredCoords.lat, window.lastScoredCoords.lng, false, { silent: !openNow });
+            }, 140);
+        };
 
         // 9. MAP NHIỆT VÀ SLIDER OPACITY
         let isHeatmapActive = false;
@@ -4793,48 +6598,46 @@
         }
 
         // 11. RENDER BẢN ĐỒ VỚI TẤT CẢ LỚP DỮ LIỆU
-        function loadAndRenderData() {
+        function applyLoadedDataset(data) {
             savedPointsGroup.clearLayers();
             savedRegionsGroup.clearLayers();
             savedRoadsGroup.clearLayers();
             ppgisReportsGroup.clearLayers();
             ppgisBufferGroup.clearLayers();
 
+            window.cachedPoints = Object.values((data && data.points) || {});
+            window.cachedRegions = Object.values((data && data.regions) || {});
+            window.cachedRoads = Object.values((data && data.roads) || {});
+            window.cachedPPGIS = Object.values((data && data.ppgis) || {});
+
+            renderPoints(window.cachedPoints);
+            renderRegions(window.cachedRegions);
+            renderRoads(window.cachedRoads);
+            renderPPGIS(window.cachedPPGIS);
+            rebuildRoadNetworkCache();
+
+            if (isHeatmapActive) renderSafetyHeatmap();
+        }
+
+        function loadAndRenderData() {
             if (isFirebaseConnected && db) {
-                db.ref('pccc_data').on('value', (snapshot) => {
-                    savedPointsGroup.clearLayers();
-                    savedRegionsGroup.clearLayers();
-                    savedRoadsGroup.clearLayers();
-                    ppgisReportsGroup.clearLayers();
-                    ppgisBufferGroup.clearLayers();
-
-                    const data = snapshot.val() || {};
-                    window.cachedPoints = Object.values(data.points || {});
-                    window.cachedRegions = Object.values(data.regions || {});
-                    window.cachedRoads = Object.values(data.roads || {});
-                    window.cachedPPGIS = Object.values(data.ppgis || {});
-
-                    renderPoints(window.cachedPoints);
-                    renderRegions(window.cachedRegions);
-                    renderRoads(window.cachedRoads);
-                    renderPPGIS(window.cachedPPGIS);
-                    rebuildRoadNetworkCache();
-
-                    if (isHeatmapActive) renderSafetyHeatmap();
-                });
+                if (!window._firebaseDataBound) {
+                    window._firebaseDataBound = true;
+                    db.ref('pccc_data').on('value', (snapshot) => {
+                        applyLoadedDataset(snapshot.val() || {});
+                    });
+                } else {
+                    db.ref('pccc_data').once('value', (snapshot) => {
+                        applyLoadedDataset(snapshot.val() || {});
+                    });
+                }
             } else {
-                window.cachedPoints = getFromLocalStorage('points');
-                window.cachedRegions = getFromLocalStorage('regions');
-                window.cachedRoads = getFromLocalStorage('roads');
-                window.cachedPPGIS = getFromLocalStorage('ppgis');
-
-                renderPoints(window.cachedPoints);
-                renderRegions(window.cachedRegions);
-                renderRoads(window.cachedRoads);
-                renderPPGIS(window.cachedPPGIS);
-                rebuildRoadNetworkCache();
-
-                if (isHeatmapActive) renderSafetyHeatmap();
+                applyLoadedDataset({
+                    points: getFromLocalStorage('points'),
+                    regions: getFromLocalStorage('regions'),
+                    roads: getFromLocalStorage('roads'),
+                    ppgis: getFromLocalStorage('ppgis')
+                });
             }
         }
 
